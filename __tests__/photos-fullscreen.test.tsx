@@ -1,0 +1,178 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import PhotosTab from "@/components/photos/PhotosTab";
+
+// next/navigation はテスト環境に無いので差し替える
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+// 画像圧縮はブラウザ API に依存するので使わない
+vi.mock("browser-image-compression", () => ({ default: async (f: File) => f }));
+
+const photo = {
+  id: "11111111-1111-4111-8111-111111111111",
+  url: "https://x.supabase.co/storage/v1/object/sign/book-photos/u/b/p.jpg?token=T",
+  caption: "表紙のメモ",
+  extractedText: null,
+  createdAt: new Date("2026-01-01"),
+};
+
+beforeEach(() => {
+  // マウント時の再取得
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([photo]), {
+    headers: { "content-type": "application/json" },
+  })));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+describe("写真の拡大表示", () => {
+  it("一覧の写真をクリックすると詳細モーダルが開く", async () => {
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+
+    const thumb = screen.getByAltText("表紙のメモ");
+    await user.click(thumb);
+
+    await waitFor(() => {
+      expect(screen.getByRole("dialog", { name: "写真の詳細" })).toBeTruthy();
+    });
+  });
+
+  it("モーダル内の画像をクリックすると拡大表示が開く", async () => {
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+
+    await user.click(screen.getByAltText("表紙のメモ"));
+    const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
+
+    // モーダル内の画像（拡大のトリガー）
+    const inner = dialog.querySelector("img.cursor-zoom-in") as HTMLElement;
+    expect(inner, "モーダル内に拡大用の画像が無い").toBeTruthy();
+
+    await user.click(inner);
+
+    await waitFor(() => {
+      expect(screen.getByRole("dialog", { name: "写真を拡大表示" })).toBeTruthy();
+    });
+  });
+});
+
+describe("撮影して保存した直後の写真", () => {
+  it("アップロード直後の写真をクリック→拡大まで辿れる", async () => {
+    const uploaded = {
+      id: "22222222-2222-4222-8222-222222222222",
+      url: "https://x.supabase.co/storage/v1/object/sign/book-photos/u/b/new.jpg?token=NEW",
+      caption: null,
+      extractedText: null,
+      createdAt: new Date("2026-02-01"),
+    };
+
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === "POST" && url.includes("/api/photos")) {
+        return new Response(JSON.stringify(uploaded), { headers: { "content-type": "application/json" } });
+      }
+      // マウント時の再取得は空
+      return new Response(JSON.stringify([]), { headers: { "content-type": "application/json" } });
+    }));
+
+    const user = userEvent.setup();
+    const { container } = render(<PhotosTab bookId="b" initialPhotos={[]} onOcrToQuote={() => {}} />);
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(fileInput, "ファイル入力が無い").toBeTruthy();
+
+    const file = new File(["dummy"], "photo.jpg", { type: "image/jpeg" });
+    await user.upload(fileInput, file);
+
+    // 一覧に追加される
+    const thumb = await screen.findByAltText("");
+    await user.click(thumb);
+
+    const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
+    const inner = dialog.querySelector("img.cursor-zoom-in") as HTMLElement;
+    expect(inner, "モーダル内に拡大用の画像が無い").toBeTruthy();
+
+    await user.click(inner);
+    await waitFor(() => {
+      expect(screen.getByRole("dialog", { name: "写真を拡大表示" })).toBeTruthy();
+    });
+  });
+});
+
+describe("拡大表示の倍率", () => {
+  it("拡大ボタンから拡大表示を開ける（モバイルでは cursor が見えないため）", async () => {
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    await user.click(screen.getByAltText("表紙のメモ"));
+    await screen.findByRole("dialog", { name: "写真の詳細" });
+
+    await user.click(screen.getByRole("button", { name: "写真を拡大する" }));
+    expect(await screen.findByRole("dialog", { name: "写真を拡大表示" })).toBeTruthy();
+  });
+
+  it("最初は画面に合わせ、拡大するとはみ出すサイズになる", async () => {
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    await user.click(screen.getByAltText("表紙のメモ"));
+    const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
+    await user.click(dialog.querySelector("img.cursor-zoom-in") as HTMLElement);
+
+    const big = await screen.findByAltText("拡大表示中の本の写真");
+    expect(big.className).toContain("max-w-full");
+
+    await user.click(screen.getByRole("button", { name: "もっと拡大する" }));
+    expect(big.className).toContain("max-w-none");
+    expect(big.className).toContain("w-[250vw]");
+  });
+
+  it("画像をタップするたびに拡大と等倍が切り替わる（閉じてしまわない）", async () => {
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    await user.click(screen.getByAltText("表紙のメモ"));
+    const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
+    await user.click(dialog.querySelector("img.cursor-zoom-in") as HTMLElement);
+
+    const big = await screen.findByAltText("拡大表示中の本の写真");
+    await user.click(big);
+    expect(big.className).toContain("max-w-none");
+    // 拡大表示は開いたまま
+    expect(screen.getByRole("dialog", { name: "写真を拡大表示" })).toBeTruthy();
+
+    await user.click(big);
+    expect(big.className).toContain("max-w-full");
+  });
+
+  it("背景をタップすると閉じる", async () => {
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    await user.click(screen.getByAltText("表紙のメモ"));
+    const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
+    await user.click(dialog.querySelector("img.cursor-zoom-in") as HTMLElement);
+
+    const viewer = await screen.findByRole("dialog", { name: "写真を拡大表示" });
+    await user.click(viewer);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "写真を拡大表示" })).toBeNull();
+    });
+  });
+
+  it("閉じると倍率は等倍に戻る", async () => {
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    await user.click(screen.getByAltText("表紙のメモ"));
+    const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
+    const trigger = dialog.querySelector("img.cursor-zoom-in") as HTMLElement;
+
+    await user.click(trigger);
+    await user.click(await screen.findByRole("button", { name: "もっと拡大する" }));
+    await user.click(screen.getByRole("button", { name: "拡大表示を閉じる" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "写真を拡大表示" })).toBeNull();
+    });
+
+    await user.click(trigger);
+    const big = await screen.findByAltText("拡大表示中の本の写真");
+    expect(big.className).toContain("max-w-full");
+  });
+});

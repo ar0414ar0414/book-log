@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Camera, Upload, Trash2, FileText, Loader2, Image as ImageIcon, MessageSquare, X, AlertCircle, Check, Quote } from "lucide-react";
+import { Camera, Upload, Trash2, FileText, Loader2, Image as ImageIcon, MessageSquare, X, AlertCircle, Check, Quote, Maximize2, Minimize2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import imageCompression from "browser-image-compression";
 import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
 import { useAiProvider } from "@/hooks/useAiProvider";
 import { useDialog } from "@/hooks/useDialog";
+import { cn } from "@/lib/utils";
 
 interface PhotoItem {
   id: string; url: string; caption: string | null; extractedText: string | null; createdAt: Date;
@@ -44,6 +45,7 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
   const [captionSaving, setCaptionSaving] = useState(false);
   const [captionSaved, setCaptionSaved] = useState(false);
   const [fullscreenPhoto, setFullscreenPhoto] = useState<string | null>(null);
+  const [zoomed, setZoomed] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { provider } = useAiProvider();
@@ -78,7 +80,12 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
   }
 
   const photoDialogRef = useDialog<HTMLDivElement>(Boolean(selectedPhoto), closeModal);
-  const fullscreenRef = useDialog<HTMLDivElement>(Boolean(fullscreenPhoto), () => setFullscreenPhoto(null));
+  // 閉じ方が複数あるので1か所にまとめる（倍率の戻し忘れを防ぐ）
+  function closeFullscreen() {
+    setFullscreenPhoto(null);
+    setZoomed(false);
+  }
+  const fullscreenRef = useDialog<HTMLDivElement>(Boolean(fullscreenPhoto), closeFullscreen);
 
   async function handleUpload(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -242,22 +249,41 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
           aria-modal="true"
           aria-label="写真を拡大表示"
           tabIndex={-1}
-          className="fixed inset-0 z-[60] bg-black flex items-center justify-center outline-none"
-          onClick={() => setFullscreenPhoto(null)}
+          className="fixed inset-0 z-[60] bg-black outline-none overflow-auto overscroll-contain"
+          // 端末のピンチ操作を妨げない
+          style={{ touchAction: "pinch-zoom" }}
+          onClick={closeFullscreen}
         >
           <button
-            className="absolute top-4 right-4 p-2 text-white/70 hover:text-white bg-black/40 rounded-full"
-            onClick={() => setFullscreenPhoto(null)}
+            className="fixed top-4 right-4 z-10 p-2 text-white/70 hover:text-white bg-black/40 rounded-full"
+            onClick={(e) => { e.stopPropagation(); closeFullscreen(); }}
             aria-label="拡大表示を閉じる"
           >
             <X className="w-5 h-5" />
           </button>
-          <img
-            src={fullscreenPhoto}
-            alt="拡大表示中の本の写真"
-            className="max-w-full max-h-full object-contain"
-            onClick={(e) => e.stopPropagation()}
-          />
+
+          <button
+            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-4 py-2 text-sm text-white bg-black/50 rounded-full"
+            onClick={(e) => { e.stopPropagation(); setZoomed((z) => !z); }}
+            aria-pressed={zoomed}
+            aria-label={zoomed ? "画面に合わせる" : "もっと拡大する"}
+          >
+            {zoomed ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            {zoomed ? "画面に合わせる" : "拡大"}
+          </button>
+
+          {/* 拡大中は画面からはみ出させ、スクロールで見たい場所へ移動できるようにする */}
+          <div className={cn("min-h-full flex items-center justify-center", zoomed && "min-w-max")}>
+            <img
+              src={fullscreenPhoto}
+              alt="拡大表示中の本の写真"
+              className={cn(
+                "object-contain",
+                zoomed ? "max-w-none w-[250vw]" : "max-w-full max-h-screen"
+              )}
+              onClick={(e) => { e.stopPropagation(); setZoomed((z) => !z); }}
+            />
+          </div>
         </div>
       )}
 
@@ -324,13 +350,24 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
 
             {/* スクロール可能エリア */}
             <div className="overflow-y-auto flex-1 rounded-b-2xl">
-            {/* 画像（タップで拡大） */}
-            <img
-              src={selectedPhoto.url}
-              alt={selectedPhoto.caption ?? "本の写真"}
-              className="w-full max-h-64 object-contain bg-black cursor-zoom-in"
-              onClick={() => setFullscreenPhoto(selectedPhoto.url)}
-            />
+            {/* 画像（タップで拡大）。モバイルでは cursor が見えないので
+                拡大できることが分かるボタンを重ねておく */}
+            <div className="relative">
+              <img
+                src={selectedPhoto.url}
+                alt={selectedPhoto.caption ?? "本の写真"}
+                className="w-full max-h-64 object-contain bg-black cursor-zoom-in"
+                onClick={() => setFullscreenPhoto(selectedPhoto.url)}
+              />
+              <button
+                onClick={() => setFullscreenPhoto(selectedPhoto.url)}
+                aria-label="写真を拡大する"
+                className="absolute bottom-2 right-2 flex items-center gap-1.5 px-3 py-1.5 text-xs text-white bg-black/60 rounded-full"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                拡大
+              </button>
+            </div>
 
             {/* コンテンツ */}
             <div className="p-4 space-y-3">

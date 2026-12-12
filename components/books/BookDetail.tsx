@@ -106,43 +106,93 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
   const postPopupRef = useDialog<HTMLDivElement>(showPostPopup, () => setShowPostPopup(false));
   const router = useRouter();
   const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
   const cardTouchStartX = useRef<number | null>(null);
   const [cardOffset, setCardOffset] = useState(0);
 
+  // スワイプ判定の共通ルール
+  const SWIPE_MIN_PX = 60;          // これ未満はタップ扱い
+  const CARD_SWIPE_MIN_PX = 70;
+  const HORIZONTAL_RATIO = 1.5;     // 横が縦よりこの倍率以上なら横スワイプ
+
+  /** モーダルの中での操作は、背後のタブや本の切り替えに使わない */
+  function insideDialog(target: EventTarget | null): boolean {
+    return target instanceof Element && target.closest('[role="dialog"]') !== null;
+  }
+
+  /** ピンチ（2本指）はスワイプとして扱わない。写真の拡大操作を奪ってしまうため */
+  function isMultiTouch(e: React.TouchEvent): boolean {
+    return e.touches.length > 1;
+  }
+
   function handleCardTouchStart(e: React.TouchEvent) {
+    if (isMultiTouch(e) || insideDialog(e.target)) {
+      cardTouchStartX.current = null;
+      setCardOffset(0);
+      return;
+    }
     cardTouchStartX.current = e.touches[0].clientX;
   }
 
   function handleCardTouchMove(e: React.TouchEvent) {
+    // 途中で指が増えたら（ピンチに変わったら）取り消す
+    if (isMultiTouch(e)) {
+      cardTouchStartX.current = null;
+      setCardOffset(0);
+      return;
+    }
     if (cardTouchStartX.current === null) return;
     const diff = e.touches[0].clientX - cardTouchStartX.current;
     if (Math.abs(diff) > 10) setCardOffset(Math.sign(diff) * Math.min(Math.abs(diff) * 0.3, 40));
   }
 
   function handleCardTouchEnd(e: React.TouchEvent) {
-    if (cardTouchStartX.current === null) return;
-    const diff = e.changedTouches[0].clientX - cardTouchStartX.current;
-    setCardOffset(0);
-    if (Math.abs(diff) >= 70) {
-      if (diff < 0 && nextId) router.push(`/books/${nextId}`);
-      if (diff > 0 && prevId) router.push(`/books/${prevId}`);
-    }
+    const start = cardTouchStartX.current;
     cardTouchStartX.current = null;
+    setCardOffset(0);
+    if (start === null) return;
+    if (e.touches.length > 0) return; // まだ指が残っている
+    const diff = e.changedTouches[0].clientX - start;
+    if (Math.abs(diff) < CARD_SWIPE_MIN_PX) return;
+    if (diff < 0 && nextId) router.push(`/books/${nextId}`);
+    if (diff > 0 && prevId) router.push(`/books/${prevId}`);
   }
 
   function handleTouchStart(e: React.TouchEvent) {
+    if (isMultiTouch(e) || insideDialog(e.target)) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      return;
+    }
     touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  }
+
+  function handleTouchMove(e: React.TouchEvent) {
+    if (isMultiTouch(e)) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+    }
   }
 
   function handleTouchEnd(e: React.TouchEvent) {
-    if (touchStartX.current === null) return;
-    const diff = touchStartX.current - e.changedTouches[0].clientX;
-    if (Math.abs(diff) < 60) return;
+    const startX = touchStartX.current;
+    const startY = touchStartY.current;
+    touchStartX.current = null;
+    touchStartY.current = null;
+    if (startX === null || startY === null) return;
+    if (e.touches.length > 0) return; // ピンチの途中
+
+    const dx = startX - e.changedTouches[0].clientX;
+    const dy = Math.abs(e.changedTouches[0].clientY - startY);
+    if (Math.abs(dx) < SWIPE_MIN_PX) return;
+    // 縦方向が優勢ならスクロール操作とみなす
+    if (Math.abs(dx) < dy * HORIZONTAL_RATIO) return;
+
     const order: Tab[] = ["quotes", "photos", "ai"];
     const idx = order.indexOf(activeTab);
-    if (diff > 0 && idx < order.length - 1) setActiveTab(order[idx + 1]);
-    if (diff < 0 && idx > 0) setActiveTab(order[idx - 1]);
-    touchStartX.current = null;
+    if (dx > 0 && idx < order.length - 1) setActiveTab(order[idx + 1]);
+    if (dx < 0 && idx > 0) setActiveTab(order[idx - 1]);
   }
 
   async function saveCurrentPage() {
@@ -674,7 +724,11 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
         ))}
       </div>
 
-      <div onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
         {activeTab === "quotes" && <QuotesTab bookId={book.id} initialQuotes={initialQuotes} initialTags={initialTags} ocrDraft={ocrDraft} onOcrDraftConsumed={() => setOcrDraft(null)} />}
         {activeTab === "photos" && <PhotosTab bookId={book.id} initialPhotos={initialPhotos} onOcrToQuote={handleOcrToQuote} />}
         {activeTab === "ai" && <AiChatTab bookId={book.id} initialChat={initialChat} initialSummary={book.aiSummary ?? null} />}

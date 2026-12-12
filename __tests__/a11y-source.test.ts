@@ -109,10 +109,13 @@ describe("モーダル", () => {
     "components/quotes/QuotesTab.tsx",
   ];
 
+  // コード中の CSS セレクタ（'[role="dialog"]'）は属性ではないので数えない
+  const countDialogs = (src: string) => (src.match(/(?<!\[)role="dialog"/g) ?? []).length;
+
   it("role=\"dialog\" と aria-modal が揃っている", () => {
     for (const f of modalOwners) {
       const src = read(f);
-      const dialogs = (src.match(/role="dialog"/g) ?? []).length;
+      const dialogs = countDialogs(src);
       const modals = (src.match(/aria-modal="true"/g) ?? []).length;
       expect(dialogs, `${f} に role="dialog" が無い`).toBeGreaterThan(0);
       expect(modals, `${f} の aria-modal の数が role と合わない`).toBe(dialogs);
@@ -122,7 +125,7 @@ describe("モーダル", () => {
   it("すべてのダイアログに名前が付いている", () => {
     for (const f of modalOwners) {
       const src = read(f);
-      const dialogs = (src.match(/role="dialog"/g) ?? []).length;
+      const dialogs = countDialogs(src);
       const labels = (src.match(/aria-label=|aria-labelledby=/g) ?? []).length;
       expect(labels, `${f} のラベル数がダイアログ数に足りない`).toBeGreaterThanOrEqual(dialogs);
     }
