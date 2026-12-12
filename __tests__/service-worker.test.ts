@@ -102,6 +102,29 @@ const netOk = (body = "from network", type = "basic") => async () => {
   Object.defineProperty(res, "type", { value: type, configurable: true });
   return res;
 };
+
+/**
+ * ブラウザの実挙動に合わせた別オリジンの応答。
+ * <img> からの no-cors 取得は opaque（status 0 / ok false / 中身も読めない）、
+ * 明示的な cors 取得なら通常の応答が返る。
+ */
+const crossOriginNet = (body = "jpeg") => {
+  let calls = 0;
+  const fn = async (req: Request) => {
+    calls++;
+    if (req.mode === "cors") {
+      const r = new Response(body, { status: 200 });
+      Object.defineProperty(r, "type", { value: "cors", configurable: true });
+      return r;
+    }
+    const r = new Response(null, { status: 200 });
+    Object.defineProperty(r, "type", { value: "opaque", configurable: true });
+    Object.defineProperty(r, "status", { value: 0, configurable: true });
+    Object.defineProperty(r, "ok", { value: false, configurable: true });
+    return r;
+  };
+  return Object.assign(fn, { get calls() { return calls; } });
+};
 const netFail = () => async () => { throw new TypeError("offline"); };
 
 describe("Service Worker のルーティング", () => {
@@ -190,17 +213,29 @@ describe("静的アセット（cache-first）", () => {
 describe("Supabase の写真", () => {
   const PHOTO = "https://abc.supabase.co/storage/v1/object/sign/book-photos/u/b/p.jpg";
 
+  it("img 由来の no-cors 取得でも（CORS で取り直して）キャッシュできる", async () => {
+    // これが出来ていないとオフラインで写真が1枚も見られない
+    const net = crossOriginNet();
+    const env = makeEnv(net);
+    await dispatchFetch(env, `${PHOTO}?token=A`, { destination: "image", mode: "no-cors" });
+
+    const photos = [...env.cacheStorage.entries()].find(([k]) => k.includes("photos"))?.[1];
+    expect(photos, "写真用キャッシュが作られていない").toBeTruthy();
+    expect((await photos!.keys()).length, "opaque 応答のままではキャッシュできない").toBe(1);
+  });
+
   it("署名トークンが変わっても同じ写真はキャッシュに当たる", async () => {
-    let calls = 0;
-    const env = makeEnv(async () => { calls++; return new Response("jpeg"); });
-    await dispatchFetch(env, `${PHOTO}?token=AAA`);
-    await dispatchFetch(env, `${PHOTO}?token=BBB-ちがうトークン`);
-    expect(calls).toBe(1); // 2回目はキャッシュ
+    const net = crossOriginNet();
+    const env = makeEnv(net);
+    await dispatchFetch(env, `${PHOTO}?token=A`, { destination: "image", mode: "no-cors" });
+    const after1 = net.calls;
+    await dispatchFetch(env, `${PHOTO}?token=BBB-ちがうトークン`, { destination: "image", mode: "no-cors" });
+    expect(net.calls, "2回目はネットワークに行かないはず").toBe(after1);
   });
 
   it("キャッシュのキーからトークンが除かれている", async () => {
-    const env = makeEnv(netOk("jpeg"));
-    await dispatchFetch(env, `${PHOTO}?token=SECRET`);
+    const env = makeEnv(crossOriginNet());
+    await dispatchFetch(env, `${PHOTO}?token=SECRET`, { destination: "image", mode: "no-cors" });
     const photos = [...env.cacheStorage.entries()].find(([k]) => k.includes("photos"))![1];
     const keys = (await photos.keys()).map((k) => k.url);
     expect(keys).toEqual([PHOTO]);
@@ -208,12 +243,25 @@ describe("Supabase の写真", () => {
   });
 
   it("オフラインでも保存済みの写真を出す", async () => {
-    const env = makeEnv(netOk("jpeg"));
-    await dispatchFetch(env, `${PHOTO}?token=AAA`);
+    const env = makeEnv(crossOriginNet());
+    await dispatchFetch(env, `${PHOTO}?token=A`, { destination: "image", mode: "no-cors" });
     const offline = makeEnv(netFail());
     for (const [k, v] of env.cacheStorage) offline.cacheStorage.set(k, v);
-    const res = await dispatchFetch(offline, `${PHOTO}?token=CCC`);
+    const res = await dispatchFetch(offline, `${PHOTO}?token=CCC`, { destination: "image", mode: "no-cors" });
     expect(await res!.text()).toBe("jpeg");
+  });
+
+  it("CORS が通らない場合でも表示は妨げない（キャッシュはされない）", async () => {
+    // 常に opaque を返す＝CORS 取得も失敗する環境
+    const env = makeEnv(async () => {
+      const r = new Response(null, { status: 200 });
+      Object.defineProperty(r, "type", { value: "opaque", configurable: true });
+      Object.defineProperty(r, "status", { value: 0, configurable: true });
+      Object.defineProperty(r, "ok", { value: false, configurable: true });
+      return r;
+    });
+    const res = await dispatchFetch(env, `${PHOTO}?token=A`, { destination: "image", mode: "no-cors" });
+    expect(res, "応答が返らないと画像が表示されない").toBeTruthy();
   });
 
   it("Supabase 以外の別オリジン画像には触らない", async () => {

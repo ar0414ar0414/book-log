@@ -50,6 +50,32 @@ async function cacheFirst(request, cacheName, key = request) {
 }
 
 /**
+ * 写真の取得。
+ * <img> からのリクエストは no-cors なので応答が opaque になり、
+ * status 0 / ok false で中身も読めずキャッシュできない。
+ * Supabase は access-control-allow-origin: * を返すので、
+ * CORS で取り直して保存できる応答にする。
+ */
+async function fetchPhotoWithCors(request) {
+  try {
+    const res = await fetch(new Request(request.url, { mode: "cors", credentials: "omit" }));
+    if (res.ok) return res;
+  } catch {
+    // CORS が通らない環境では素の取得に戻す（表示は従来どおり、キャッシュはされない）
+  }
+  return fetch(request);
+}
+
+async function photoCacheFirst(request, key) {
+  const cache = await caches.open(PHOTOS);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const res = await fetchPhotoWithCors(request);
+  if (res.ok) cache.put(key, res.clone());
+  return res;
+}
+
+/**
  * 画面の HTML。常にネットワークを先に見るので、オンラインでの表示は従来どおり。
  * 取れた場合だけ控えを取っておき、オフライン時にそれを出す。
  */
@@ -91,7 +117,7 @@ self.addEventListener("fetch", (e) => {
   if (!sameOrigin) {
     if (url.hostname.endsWith(".supabase.co") && url.pathname.includes("/storage/v1/object/")) {
       e.respondWith(
-        cacheFirst(request, PHOTOS, photoKey(url))
+        photoCacheFirst(request, photoKey(url))
           .then((res) => { e.waitUntil(trim(PHOTOS, PHOTO_LIMIT)); return res; })
           .catch(() => caches.match(photoKey(url)).then((r) => r ?? Response.error()))
       );
