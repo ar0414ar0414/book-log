@@ -46,11 +46,13 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
   const [uploading, setUploading] = useState(false);
   const [ocrLoading, setOcrLoading] = useState<string | null>(null);
   const [ocrError, setOcrError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<PhotoItem | null>(null);
   const [captionDraft, setCaptionDraft] = useState("");
   const [captionSaving, setCaptionSaving] = useState(false);
   const [captionSaved, setCaptionSaved] = useState(false);
-  const [fullscreenPhoto, setFullscreenPhoto] = useState<string | null>(null);
+  // URL を控えると署名が切れたときに差し替えられないので、開閉だけを持つ
+  const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -88,14 +90,14 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
   const photoDialogRef = useDialog<HTMLDivElement>(Boolean(selectedPhoto), closeModal);
   // 閉じ方が複数あるので1か所にまとめる（倍率の戻し忘れを防ぐ）
   function closeFullscreen() {
-    setFullscreenPhoto(null);
+    setFullscreenOpen(false);
     setZoomed(false);
   }
 
   function toggleZoom() {
     setZoomed((z) => !z);
   }
-  const fullscreenRef = useDialog<HTMLDivElement>(Boolean(fullscreenPhoto), closeFullscreen);
+  const fullscreenRef = useDialog<HTMLDivElement>(fullscreenOpen, closeFullscreen);
 
   // 拡大すると左上が表示されるので、中央から見られるようにスクロール位置を寄せる
   useEffect(() => {
@@ -103,12 +105,13 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
     if (!el) return;
     el.scrollLeft = zoomed ? (el.scrollWidth - el.clientWidth) / 2 : 0;
     el.scrollTop = zoomed ? (el.scrollHeight - el.clientHeight) / 2 : 0;
-  }, [zoomed, fullscreenPhoto]);
+  }, [zoomed, fullscreenOpen]);
 
 
   async function handleUpload(files: FileList | null) {
     if (!files || files.length === 0) return;
     setUploading(true);
+    setUploadError(null);
     try {
       for (const file of Array.from(files)) {
         const compressed = await imageCompression(file, {
@@ -120,7 +123,12 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
         formData.append("file", compressed, file.name);
         formData.append("bookId", bookId);
         const res = await fetch("/api/photos", { method: "POST", body: formData });
-        if (!res.ok) continue;
+        if (!res.ok) {
+          // 以前は黙って握り潰していたため、上限に達しても何も起きないように見えていた
+          const body = await res.json().catch(() => null);
+          setUploadError(body?.message ?? "写真をアップロードできませんでした。");
+          break;
+        }
         const photo = await res.json();
         setPhotoList((p) => [...p, photo]);
       }
@@ -128,6 +136,37 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
     } finally {
       setUploading(false);
     }
+  }
+
+  // 署名付き URL は1時間で切れる。画面を開いたままにしていると
+  // 画像が 400 になって表示できなくなるので、失敗を拾って取り直す。
+  const refreshingUrls = useRef(false);
+  const urlRetried = useRef<Set<string>>(new Set());
+
+  async function refreshPhotoUrls() {
+    if (refreshingUrls.current) return;
+    refreshingUrls.current = true;
+    try {
+      const res = await fetch(`/api/photos?bookId=${bookId}`);
+      if (!res.ok) return;
+      const fresh: PhotoItem[] = await res.json();
+      const urlById = new Map(fresh.map((p) => [p.id, p.url]));
+      setPhotoList((list) =>
+        list.map((p) => (urlById.has(p.id) ? { ...p, url: urlById.get(p.id)! } : p))
+      );
+      setSelectedPhoto((p) => (p && urlById.has(p.id) ? { ...p, url: urlById.get(p.id)! } : p));
+    } catch {
+      // 取り直せなければ壊れた画像のまま。次の操作で再度試みる
+    } finally {
+      refreshingUrls.current = false;
+    }
+  }
+
+  /** 同じ写真で何度も取り直さないよう1回だけ試す */
+  function handleImageError(photoId: string) {
+    if (urlRetried.current.has(photoId)) return;
+    urlRetried.current.add(photoId);
+    refreshPhotoUrls();
   }
 
   async function handleOcr(photo: PhotoItem) {
@@ -231,6 +270,18 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
         onChange={(e) => handleUpload(e.target.files)}
       />
 
+      {uploadError && (
+        <div role="alert" className="flex items-start gap-2.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl px-3 py-2.5 mb-3">
+          <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="text-xs text-red-700 dark:text-red-300">{uploadError}</p>
+            <button onClick={() => setUploadError(null)} className="text-xs text-red-400 hover:text-red-600 mt-0.5">
+              閉じる
+            </button>
+          </div>
+        </div>
+      )}
+
       {photoList.length === 0 ? (
         <div className="text-center py-12">
           <ImageIcon className="w-10 h-10 text-slate-200 dark:text-slate-700 mx-auto mb-2" />
@@ -253,6 +304,7 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
                 src={photo.url}
                 alt=""
                 loading="lazy"
+                onError={() => handleImageError(photo.id)}
                 className="w-full aspect-[4/3] object-cover"
               />
               {(photo.caption || photo.extractedText) && (
@@ -268,7 +320,7 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
       )}
 
       {/* fullscreen image viewer */}
-      {fullscreenPhoto && (
+      {fullscreenOpen && selectedPhoto && (
         <div
           ref={fullscreenRef}
           role="dialog"
@@ -304,8 +356,9 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
             {/* 署名付き URL は毎回変わり next/image の最適化が効かないため <img> を使う */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={fullscreenPhoto}
+              src={selectedPhoto.url}
               alt={photoAlt(selectedPhoto?.caption)}
+              onError={() => handleImageError(selectedPhoto.id)}
               className={cn(
                 "object-contain",
                 zoomed ? "max-w-none w-[250vw]" : "max-w-full max-h-screen"
@@ -387,11 +440,12 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
               <img
                 src={selectedPhoto.url}
                 alt={photoAlt(selectedPhoto.caption)}
+                onError={() => handleImageError(selectedPhoto.id)}
                 className="w-full max-h-64 object-contain bg-black cursor-zoom-in"
-                onClick={() => setFullscreenPhoto(selectedPhoto.url)}
+                onClick={() => setFullscreenOpen(true)}
               />
               <button
-                onClick={() => setFullscreenPhoto(selectedPhoto.url)}
+                onClick={() => setFullscreenOpen(true)}
                 aria-label="写真を拡大する"
                 className="absolute bottom-2 right-2 flex items-center gap-1.5 px-3 py-1.5 text-xs text-white bg-black/60 rounded-full"
               >

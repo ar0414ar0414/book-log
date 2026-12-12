@@ -8,8 +8,10 @@ import { randomUUID } from "crypto";
 import { PHOTO_BUCKET, withSignedUrls, signOne } from "@/lib/supabase/photo-urls";
 import { uuidSchema } from "@/lib/validation";
 import { ownsBook } from "@/lib/ownership";
-
-const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+import {
+  MAX_PHOTO_BYTES, MAX_PHOTOS_PER_BOOK, MAX_TOTAL_BYTES, formatBytes,
+} from "@/lib/photo-limits";
+import { count, sum } from "drizzle-orm";
 
 /** パス区切りや制御文字を含むファイル名でストレージのパスを壊されないようにする */
 function safeFileName(name: string): string {
@@ -56,6 +58,32 @@ export async function POST(request: Request) {
   if (!(await ownsBook(user.id, bookId)))
     return NextResponse.json({ error: "Book not found" }, { status: 404 });
 
+  // 際限なく溜まらないよう、枚数と合計容量に上限を置く
+  const [[bookCount], [usage]] = await Promise.all([
+    db.select({ n: count() }).from(photos)
+      .where(and(eq(photos.userId, user.id), eq(photos.bookId, bookId))),
+    db.select({ total: sum(photos.sizeBytes) }).from(photos)
+      .where(eq(photos.userId, user.id)),
+  ]);
+
+  if ((bookCount?.n ?? 0) >= MAX_PHOTOS_PER_BOOK) {
+    return NextResponse.json(
+      { error: "limit_reached", message: `1冊につき写真は${MAX_PHOTOS_PER_BOOK}枚までです。` },
+      { status: 409 }
+    );
+  }
+
+  const used = Number(usage?.total ?? 0);
+  if (used + file.size > MAX_TOTAL_BYTES) {
+    return NextResponse.json(
+      {
+        error: "storage_full",
+        message: `保存容量の上限（${formatBytes(MAX_TOTAL_BYTES)}）に達しました。不要な写真を削除してください。`,
+      },
+      { status: 507 }
+    );
+  }
+
   // ファイル名はそのままパスに入るので、記号類を落としてから使う
   const storagePath = `${user.id}/${bookId}/${randomUUID()}-${safeFileName(file.name)}`;
   const arrayBuffer = await file.arrayBuffer();
@@ -72,6 +100,7 @@ export async function POST(request: Request) {
     bookId,
     storagePath,
     caption: caption || null,
+    sizeBytes: file.size,
   }).returning();
 
   if (!photo) return NextResponse.json({ error: "Insert failed" }, { status: 500 });

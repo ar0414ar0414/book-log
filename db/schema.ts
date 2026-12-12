@@ -76,6 +76,8 @@ export const photos = pgTable("photos", {
   storagePath: text("storage_path").notNull(),
   caption: text("caption"),
   extractedText: text("extracted_text"),
+  // 容量上限の判定に使う。既存行はストレージのメタデータから埋めてある
+  sizeBytes: integer("size_bytes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [
   index("photos_book_id_created_at_idx").on(t.bookId, t.createdAt),

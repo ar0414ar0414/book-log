@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PhotosTab from "@/components/photos/PhotosTab";
 
@@ -313,5 +313,105 @@ describe("OCR の送信内容", () => {
 
     await waitFor(() => expect(fetched.some((u) => u.includes("/api/ai/ocr"))).toBe(true));
     expect(fetched.some((u) => u.includes("supabase.co")), "画像をダウンロードしている").toBe(false);
+  });
+});
+
+describe("署名付き URL の期限切れ", () => {
+  it("画像の読み込みに失敗したら URL を取り直す", async () => {
+    const refreshed = { ...photo, url: `${photo.url}&fresh=1` };
+    let listCalls = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/api/photos")) {
+        listCalls++;
+        return new Response(JSON.stringify([listCalls === 1 ? photo : refreshed]), {
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response("[]", { headers: { "content-type": "application/json" } });
+    }));
+
+    const { container } = render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    await waitFor(() => expect(listCalls).toBe(1)); // マウント時の取得
+
+    const img = container.querySelector("button img") as HTMLImageElement;
+    fireEvent.error(img); // 署名切れで 400 になった状況
+
+    await waitFor(() => expect(listCalls).toBe(2));
+    await waitFor(() => {
+      const after = container.querySelector("button img") as HTMLImageElement;
+      expect(after.getAttribute("src")).toContain("fresh=1");
+    });
+  });
+
+  it("同じ写真で何度も取り直さない", async () => {
+    let listCalls = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/api/photos")) {
+        listCalls++;
+        return new Response(JSON.stringify([photo]), { headers: { "content-type": "application/json" } });
+      }
+      return new Response("[]", { headers: { "content-type": "application/json" } });
+    }));
+
+    const { container } = render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    await waitFor(() => expect(listCalls).toBe(1));
+
+    const img = container.querySelector("button img") as HTMLImageElement;
+    fireEvent.error(img);
+    await waitFor(() => expect(listCalls).toBe(2));
+    fireEvent.error(img);
+    fireEvent.error(img);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(listCalls, "再取得が繰り返されている").toBe(2);
+  });
+
+  it("拡大表示は selectedPhoto の URL を見る（差し替えが反映される）", async () => {
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    await user.click(screen.getByRole("button", { name: "表紙のメモを開く" }));
+    const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
+    await user.click(dialog.querySelector("img.cursor-zoom-in") as HTMLElement);
+
+    const viewer = await screen.findByRole("dialog", { name: "写真を拡大表示" });
+    const big = viewer.querySelector("img") as HTMLImageElement;
+    const inModal = dialog.querySelector("img.cursor-zoom-in") as HTMLImageElement;
+    expect(big.getAttribute("src")).toBe(inModal.getAttribute("src"));
+  });
+});
+
+describe("アップロードの失敗表示", () => {
+  async function uploadWith(response: Response) {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") return response;
+      return new Response("[]", { headers: { "content-type": "application/json" } });
+    }));
+    const user = userEvent.setup();
+    const { container } = render(<PhotosTab bookId="b" initialPhotos={[]} onOcrToQuote={() => {}} />);
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(["x"], "p.jpg", { type: "image/jpeg" }));
+    return user;
+  }
+
+  it("枚数の上限に達したらその理由を表示する", async () => {
+    await uploadWith(new Response(
+      JSON.stringify({ error: "limit_reached", message: "1冊につき写真は50枚までです。" }),
+      { status: 409, headers: { "content-type": "application/json" } }
+    ));
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", expect.stringContaining("50枚"));
+  });
+
+  it("容量の上限に達したらその理由を表示する", async () => {
+    await uploadWith(new Response(
+      JSON.stringify({ error: "storage_full", message: "保存容量の上限（500MB）に達しました。不要な写真を削除してください。" }),
+      { status: 507, headers: { "content-type": "application/json" } }
+    ));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("500MB");
+  });
+
+  it("理由が分からない失敗でも黙って終わらせない", async () => {
+    await uploadWith(new Response("", { status: 500 }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("アップロードできませんでした");
   });
 });
