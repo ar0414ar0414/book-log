@@ -259,7 +259,7 @@ function GridView({ books }: { books: BookListItem[] }) {
         >
           <div className="aspect-[2/3] bg-indigo-50 dark:bg-indigo-950 relative">
             {book.coverUrl ? (
-              <img src={book.coverUrl} alt={book.title} className="w-full h-full object-cover" />
+              <img loading="lazy" src={book.coverUrl} alt={book.title} className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
                 <BookOpen className="w-10 h-10 text-indigo-200 dark:text-indigo-700" />
@@ -313,7 +313,7 @@ function ListView({ books }: { books: BookListItem[] }) {
         >
           <div className="w-10 h-14 bg-indigo-50 dark:bg-indigo-950 rounded-md overflow-hidden flex-shrink-0">
             {book.coverUrl ? (
-              <img src={book.coverUrl} alt={book.title} className="w-full h-full object-cover" />
+              <img loading="lazy" src={book.coverUrl} alt={book.title} className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
                 <BookOpen className="w-5 h-5 text-indigo-200 dark:text-indigo-700" />

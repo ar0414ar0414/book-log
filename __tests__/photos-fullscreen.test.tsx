@@ -30,8 +30,7 @@ describe("写真の拡大表示", () => {
     const user = userEvent.setup();
     render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
 
-    const thumb = screen.getByAltText("表紙のメモ");
-    await user.click(thumb);
+    await user.click(screen.getByRole("button", { name: "表紙のメモを開く" }));
 
     await waitFor(() => {
       expect(screen.getByRole("dialog", { name: "写真の詳細" })).toBeTruthy();
@@ -42,7 +41,7 @@ describe("写真の拡大表示", () => {
     const user = userEvent.setup();
     render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
 
-    await user.click(screen.getByAltText("表紙のメモ"));
+    await user.click(screen.getByRole("button", { name: "表紙のメモを開く" }));
     const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
 
     // モーダル内の画像（拡大のトリガー）
@@ -85,9 +84,8 @@ describe("撮影して保存した直後の写真", () => {
     const file = new File(["dummy"], "photo.jpg", { type: "image/jpeg" });
     await user.upload(fileInput, file);
 
-    // 一覧に追加される
-    const thumb = await screen.findByAltText("");
-    await user.click(thumb);
+    // 一覧に追加される（キャプション無しなので既定の名前になる）
+    await user.click(await screen.findByRole("button", { name: "本の写真を開く" }));
 
     const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
     const inner = dialog.querySelector("img.cursor-zoom-in") as HTMLElement;
@@ -104,7 +102,7 @@ describe("拡大表示の倍率", () => {
   it("拡大ボタンから拡大表示を開ける（モバイルでは cursor が見えないため）", async () => {
     const user = userEvent.setup();
     render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
-    await user.click(screen.getByAltText("表紙のメモ"));
+    await user.click(screen.getByRole("button", { name: "表紙のメモを開く" }));
     await screen.findByRole("dialog", { name: "写真の詳細" });
 
     await user.click(screen.getByRole("button", { name: "写真を拡大する" }));
@@ -114,11 +112,12 @@ describe("拡大表示の倍率", () => {
   it("最初は画面に合わせ、拡大するとはみ出すサイズになる", async () => {
     const user = userEvent.setup();
     render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
-    await user.click(screen.getByAltText("表紙のメモ"));
+    await user.click(screen.getByRole("button", { name: "表紙のメモを開く" }));
     const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
     await user.click(dialog.querySelector("img.cursor-zoom-in") as HTMLElement);
 
-    const big = await screen.findByAltText("拡大表示中の本の写真");
+    const viewer = await screen.findByRole("dialog", { name: "写真を拡大表示" });
+    const big = viewer.querySelector("img") as HTMLImageElement;
     expect(big.className).toContain("max-w-full");
 
     await user.click(screen.getByRole("button", { name: "もっと拡大する" }));
@@ -129,11 +128,12 @@ describe("拡大表示の倍率", () => {
   it("画像をタップするたびに拡大と等倍が切り替わる（閉じてしまわない）", async () => {
     const user = userEvent.setup();
     render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
-    await user.click(screen.getByAltText("表紙のメモ"));
+    await user.click(screen.getByRole("button", { name: "表紙のメモを開く" }));
     const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
     await user.click(dialog.querySelector("img.cursor-zoom-in") as HTMLElement);
 
-    const big = await screen.findByAltText("拡大表示中の本の写真");
+    const viewer = await screen.findByRole("dialog", { name: "写真を拡大表示" });
+    const big = viewer.querySelector("img") as HTMLImageElement;
     await user.click(big);
     expect(big.className).toContain("max-w-none");
     // 拡大表示は開いたまま
@@ -146,7 +146,7 @@ describe("拡大表示の倍率", () => {
   it("背景をタップすると閉じる", async () => {
     const user = userEvent.setup();
     render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
-    await user.click(screen.getByAltText("表紙のメモ"));
+    await user.click(screen.getByRole("button", { name: "表紙のメモを開く" }));
     const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
     await user.click(dialog.querySelector("img.cursor-zoom-in") as HTMLElement);
 
@@ -160,7 +160,7 @@ describe("拡大表示の倍率", () => {
   it("閉じると倍率は等倍に戻る", async () => {
     const user = userEvent.setup();
     render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
-    await user.click(screen.getByAltText("表紙のメモ"));
+    await user.click(screen.getByRole("button", { name: "表紙のメモを開く" }));
     const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
     const trigger = dialog.querySelector("img.cursor-zoom-in") as HTMLElement;
 
@@ -172,15 +172,15 @@ describe("拡大表示の倍率", () => {
     });
 
     await user.click(trigger);
-    const big = await screen.findByAltText("拡大表示中の本の写真");
-    expect(big.className).toContain("max-w-full");
+    const reopened = await screen.findByRole("dialog", { name: "写真を拡大表示" });
+    expect((reopened.querySelector("img") as HTMLImageElement).className).toContain("max-w-full");
   });
 });
 
 describe("拡大後の移動（パン）", () => {
   async function openViewer(user: ReturnType<typeof userEvent.setup>) {
     render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
-    await user.click(screen.getByAltText("表紙のメモ"));
+    await user.click(screen.getByRole("button", { name: "表紙のメモを開く" }));
     const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
     await user.click(dialog.querySelector("img.cursor-zoom-in") as HTMLElement);
     return screen.findByRole("dialog", { name: "写真を拡大表示" });
@@ -212,12 +212,51 @@ describe("拡大後の移動（パン）", () => {
 
   it("拡大すると画像が器より大きくなる（スクロールの余地ができる）", async () => {
     const user = userEvent.setup();
-    await openViewer(user);
-    const big = screen.getByAltText("拡大表示中の本の写真");
+    const viewer = await openViewer(user);
+    const big = viewer.querySelector("img") as HTMLImageElement;
     expect(big.className).toContain("max-w-full"); // 等倍では収まる
 
     await user.click(screen.getByRole("button", { name: "もっと拡大する" }));
     expect(big.className).toContain("w-[250vw]"); // 画面幅を超える
     expect(big.className).toContain("max-w-none");
+  });
+});
+
+describe("一覧のキーボード操作", () => {
+  it("写真はボタンとして認識され、名前が付いている", async () => {
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    expect(screen.getByRole("button", { name: "表紙のメモを開く" })).toBeTruthy();
+  });
+
+  it("キャプションが無い写真にも名前が付く", async () => {
+    render(<PhotosTab bookId="b" initialPhotos={[{ ...photo, caption: null }]} onOcrToQuote={() => {}} />);
+    expect(screen.getByRole("button", { name: "本の写真を開く" })).toBeTruthy();
+  });
+
+  it("Tab でフォーカスでき、Enter で開ける", async () => {
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+
+    const item = screen.getByRole("button", { name: "表紙のメモを開く" });
+    item.focus();
+    expect(document.activeElement).toBe(item);
+
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("dialog", { name: "写真の詳細" })).toBeTruthy();
+  });
+
+  it("スペースキーでも開ける", async () => {
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    screen.getByRole("button", { name: "表紙のメモを開く" }).focus();
+    await user.keyboard(" ");
+    expect(await screen.findByRole("dialog", { name: "写真の詳細" })).toBeTruthy();
+  });
+
+  it("一覧の画像は装飾扱い（ボタン名と二重に読み上げられない）", () => {
+    const { container } = render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    const img = container.querySelector("button img") as HTMLImageElement;
+    expect(img.getAttribute("alt")).toBe("");
+    expect(img.getAttribute("loading")).toBe("lazy");
   });
 });

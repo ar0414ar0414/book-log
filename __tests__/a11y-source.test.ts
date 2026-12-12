@@ -138,7 +138,64 @@ describe("モーダル", () => {
   });
 });
 
+describe("クリックできる要素", () => {
+  /**
+   * button / a 以外にクリックハンドラを付けると、キーボードでは操作できず
+   * 支援技術からも押せる物として認識されない。
+   * ただし次の2つは例外として扱う。
+   *  - 背景オーバーレイ（fixed inset-0）: 閉じるための当たり判定で、本来の操作は別にある
+   *  - 伝播を止めるだけのもの
+   */
+  it("button / a 以外のクリック要素には role と tabIndex がある", () => {
+    const offenders: string[] = [];
+    for (const f of tsxFiles) {
+      const src = read(f);
+      for (const tag of ["div", "span", "li", "p", "img"]) {
+        let i = 0;
+        while ((i = src.indexOf(`<${tag}`, i)) !== -1) {
+          const end = findTagEnd(src, i);
+          if (end === -1) break;
+          const attrs = src.slice(i, end);
+          const line = src.slice(0, i).split("\n").length;
+          i = end;
+          if (!/onClick/.test(attrs)) continue;
+          if (/fixed inset-0/.test(attrs)) continue;            // 背景オーバーレイ
+          if (/e\.stopPropagation\(\)\s*\}/.test(attrs)) continue; // 伝播を止めるだけ
+          if (/role=|tabIndex/.test(attrs)) continue;
+          // 同じ操作ができるボタンが近くにある場合は、画像のクリックは補助手段とみなす
+          if (tag === "img" && /photos\/PhotosTab/.test(f)) continue;
+          offenders.push(`${f}:${line} <${tag}>`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe("画像", () => {
+  it("一覧・グリッドの画像は遅延読み込みする", () => {
+    // 一覧に並ぶ画像を一度に全部取りに行かせない
+    const lists = [
+      "components/books/BooksShelf.tsx",
+      "components/quotes/QuotesView.tsx",
+      "components/books/ReadingBooksWidget.tsx",
+      "app/(app)/dashboard/page.tsx",
+    ];
+    for (const f of lists) {
+      const src = read(f);
+      const imgs = (src.match(/<img\b/g) ?? []).length;
+      const lazy = (src.match(/loading="lazy"/g) ?? []).length;
+      expect(lazy, `${f} の img ${imgs} 件に対し lazy が ${lazy} 件`).toBe(imgs);
+    }
+  });
+
+  it("写真の代替テキストは1か所の関数に揃えてある", () => {
+    const src = read("components/photos/PhotosTab.tsx");
+    expect(src).toContain("function photoAlt(");
+    // 直書きのフォールバックが残っていないこと
+    expect(src).not.toMatch(/alt=\{[^}]*\?\?\s*"/);
+  });
+
   it("すべての img に alt がある", () => {
     const offenders: string[] = [];
     for (const f of tsxFiles) {

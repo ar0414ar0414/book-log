@@ -120,7 +120,7 @@ export default async function DashboardPage() {
                 className="flex items-center gap-3 bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-100 dark:border-slate-700 hover:border-indigo-200 dark:hover:border-indigo-700 transition-colors"
               >
                 {book.coverUrl ? (
-                  <img src={book.coverUrl} alt={book.title} className="w-10 h-14 object-cover rounded" />
+                  <img loading="lazy" src={book.coverUrl} alt={book.title} className="w-10 h-14 object-cover rounded" />
                 ) : (
                   <div className="w-10 h-14 bg-indigo-50 dark:bg-indigo-950 rounded flex items-center justify-center">
                     <BookOpen className="w-5 h-5 text-indigo-300 dark:text-indigo-600" />

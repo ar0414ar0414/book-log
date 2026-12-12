@@ -70,7 +70,7 @@ function ReadingBookCard({ book }: { book: ReadingBook }) {
         <Link href={`/books/${book.id}`} className="flex items-center gap-4 p-3 pb-2">
           <div className="w-12 h-17 flex-shrink-0 rounded-lg overflow-hidden shadow-sm">
             {book.coverUrl ? (
-              <img src={book.coverUrl} alt={book.title} className="w-full h-full object-cover" />
+              <img loading="lazy" src={book.coverUrl} alt={book.title} className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center">
                 <BookOpen className="w-5 h-5 text-indigo-300 dark:text-indigo-500" />

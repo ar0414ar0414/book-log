@@ -16,6 +16,12 @@ interface PhotoItem {
 
 const SS_KEY = "folio_deleted_photos";
 
+/** 写真の代替テキスト。キャプションがあればそれを使い、無ければ既定の説明にする */
+function photoAlt(caption: string | null | undefined): string {
+  const c = caption?.trim();
+  return c ? c : "本の写真";
+}
+
 function getDeletedIds(): Set<string> {
   try { return new Set(JSON.parse(sessionStorage.getItem(SS_KEY) || "[]")); }
   catch { return new Set(); }
@@ -236,12 +242,20 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
       ) : (
         <div className="grid grid-cols-2 gap-2">
           {photoList.map((photo) => (
-            <div
+            <button
               key={photo.id}
-              className="relative rounded-xl overflow-hidden border border-slate-100 dark:border-slate-700 cursor-pointer"
+              type="button"
               onClick={() => setSelectedPhoto(photo)}
+              aria-label={`${photoAlt(photo.caption)}を開く`}
+              className="relative block w-full text-left rounded-xl overflow-hidden border border-slate-100 dark:border-slate-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
             >
-              <img src={photo.url} alt={photo.caption ?? ""} className="w-full aspect-[4/3] object-cover" />
+              {/* ボタン自体に名前を付けているので、画像は装飾として扱う */}
+              <img
+                src={photo.url}
+                alt=""
+                loading="lazy"
+                className="w-full aspect-[4/3] object-cover"
+              />
               {(photo.caption || photo.extractedText) && (
                 <div className="absolute bottom-0 left-0 right-0 bg-black/50 px-2 py-1">
                   <p className="text-white text-xs line-clamp-1">
@@ -249,7 +263,7 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
                   </p>
                 </div>
               )}
-            </div>
+            </button>
           ))}
         </div>
       )}
@@ -290,7 +304,7 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
           <div className={cn("min-h-full flex items-center justify-center", zoomed && "min-w-max")}>
             <img
               src={fullscreenPhoto}
-              alt="拡大表示中の本の写真"
+              alt={photoAlt(selectedPhoto?.caption)}
               className={cn(
                 "object-contain",
                 zoomed ? "max-w-none w-[250vw]" : "max-w-full max-h-screen"
@@ -369,7 +383,7 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
             <div className="relative">
               <img
                 src={selectedPhoto.url}
-                alt={selectedPhoto.caption ?? "本の写真"}
+                alt={photoAlt(selectedPhoto.caption)}
                 className="w-full max-h-64 object-contain bg-black cursor-zoom-in"
                 onClick={() => setFullscreenPhoto(selectedPhoto.url)}
               />
