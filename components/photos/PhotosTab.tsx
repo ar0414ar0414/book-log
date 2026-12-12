@@ -85,7 +85,20 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
     setFullscreenPhoto(null);
     setZoomed(false);
   }
+
+  function toggleZoom() {
+    setZoomed((z) => !z);
+  }
   const fullscreenRef = useDialog<HTMLDivElement>(Boolean(fullscreenPhoto), closeFullscreen);
+
+  // 拡大すると左上が表示されるので、中央から見られるようにスクロール位置を寄せる
+  useEffect(() => {
+    const el = fullscreenRef.current;
+    if (!el) return;
+    el.scrollLeft = zoomed ? (el.scrollWidth - el.clientWidth) / 2 : 0;
+    el.scrollTop = zoomed ? (el.scrollHeight - el.clientHeight) / 2 : 0;
+  }, [zoomed, fullscreenPhoto]);
+
 
   async function handleUpload(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -250,8 +263,9 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
           aria-label="写真を拡大表示"
           tabIndex={-1}
           className="fixed inset-0 z-[60] bg-black outline-none overflow-auto overscroll-contain"
-          // 端末のピンチ操作を妨げない
-          style={{ touchAction: "pinch-zoom" }}
+          // pinch-zoom だけを許可するとパン（指でのスクロール）が禁止され、
+          // 拡大しても見たい場所へ移動できなくなる。両方を許可する
+          style={{ touchAction: "pan-x pan-y pinch-zoom" }}
           onClick={closeFullscreen}
         >
           <button
@@ -264,7 +278,7 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
 
           <button
             className="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-4 py-2 text-sm text-white bg-black/50 rounded-full"
-            onClick={(e) => { e.stopPropagation(); setZoomed((z) => !z); }}
+            onClick={(e) => { e.stopPropagation(); toggleZoom(); }}
             aria-pressed={zoomed}
             aria-label={zoomed ? "画面に合わせる" : "もっと拡大する"}
           >
@@ -281,7 +295,7 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
                 "object-contain",
                 zoomed ? "max-w-none w-[250vw]" : "max-w-full max-h-screen"
               )}
-              onClick={(e) => { e.stopPropagation(); setZoomed((z) => !z); }}
+              onClick={(e) => { e.stopPropagation(); toggleZoom(); }}
             />
           </div>
         </div>

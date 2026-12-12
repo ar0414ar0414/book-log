@@ -176,3 +176,48 @@ describe("拡大表示の倍率", () => {
     expect(big.className).toContain("max-w-full");
   });
 });
+
+describe("拡大後の移動（パン）", () => {
+  async function openViewer(user: ReturnType<typeof userEvent.setup>) {
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    await user.click(screen.getByAltText("表紙のメモ"));
+    const dialog = await screen.findByRole("dialog", { name: "写真の詳細" });
+    await user.click(dialog.querySelector("img.cursor-zoom-in") as HTMLElement);
+    return screen.findByRole("dialog", { name: "写真を拡大表示" });
+  }
+
+  it("指でのスクロール（パン）を禁止していない", async () => {
+    const user = userEvent.setup();
+    const viewer = await openViewer(user);
+    const touchAction = (viewer as HTMLElement).style.touchAction;
+
+    // touch-action: pinch-zoom だけだとパンが禁止され、拡大しても動かせなくなる
+    expect(touchAction).not.toBe("pinch-zoom");
+    expect(touchAction).not.toBe("none");
+    expect(touchAction).toContain("pan-x");
+    expect(touchAction).toContain("pan-y");
+  });
+
+  it("ピンチも引き続き許可されている", async () => {
+    const user = userEvent.setup();
+    const viewer = await openViewer(user);
+    expect((viewer as HTMLElement).style.touchAction).toContain("pinch-zoom");
+  });
+
+  it("はみ出した部分へスクロールできる器になっている", async () => {
+    const user = userEvent.setup();
+    const viewer = await openViewer(user);
+    expect(viewer.className).toContain("overflow-auto");
+  });
+
+  it("拡大すると画像が器より大きくなる（スクロールの余地ができる）", async () => {
+    const user = userEvent.setup();
+    await openViewer(user);
+    const big = screen.getByAltText("拡大表示中の本の写真");
+    expect(big.className).toContain("max-w-full"); // 等倍では収まる
+
+    await user.click(screen.getByRole("button", { name: "もっと拡大する" }));
+    expect(big.className).toContain("w-[250vw]"); // 画面幅を超える
+    expect(big.className).toContain("max-w-none");
+  });
+});
