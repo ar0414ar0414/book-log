@@ -260,3 +260,58 @@ describe("一覧のキーボード操作", () => {
     expect(img.getAttribute("loading")).toBe("lazy");
   });
 });
+
+describe("OCR の送信内容", () => {
+  it("保存済みの写真では画像を送らず photoId だけ送る", async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.body && typeof init.body === "string") {
+        calls.push({ url, body: JSON.parse(init.body) });
+      }
+      if (url.includes("/api/ai/ocr")) {
+        return new Response(JSON.stringify({ text: "抽出結果" }), { headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify([photo]), { headers: { "content-type": "application/json" } });
+    }));
+
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    await user.click(screen.getByRole("button", { name: "表紙のメモを開く" }));
+    await screen.findByRole("dialog", { name: "写真の詳細" });
+
+    await user.click(screen.getByRole("button", { name: "AIでテキスト抽出" }));
+
+    await waitFor(() => {
+      expect(calls.some((c) => c.url.includes("/api/ai/ocr"))).toBe(true);
+    });
+    const ocr = calls.find((c) => c.url.includes("/api/ai/ocr"))!;
+    const body = ocr.body as Record<string, unknown>;
+
+    expect(body.photoId).toBe(photo.id);
+    // 画像を往復させないのがこの変更の目的
+    expect(body.imageBase64, "画像を送ってはいけない").toBeUndefined();
+    expect(body.mimeType).toBeUndefined();
+  });
+
+  it("写真そのものを取得しにいかない", async () => {
+    const fetched: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      fetched.push(url);
+      if (url.includes("/api/ai/ocr")) {
+        return new Response(JSON.stringify({ text: "x" }), { headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify([photo]), { headers: { "content-type": "application/json" } });
+    }));
+
+    const user = userEvent.setup();
+    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    await user.click(screen.getByRole("button", { name: "表紙のメモを開く" }));
+    await screen.findByRole("dialog", { name: "写真の詳細" });
+    await user.click(screen.getByRole("button", { name: "AIでテキスト抽出" }));
+
+    await waitFor(() => expect(fetched.some((u) => u.includes("/api/ai/ocr"))).toBe(true));
+    expect(fetched.some((u) => u.includes("supabase.co")), "画像をダウンロードしている").toBe(false);
+  });
+});

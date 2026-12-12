@@ -102,13 +102,22 @@ export const aiBookSchema = z.object({
   provider: aiProviderSchema,
 });
 
-export const aiOcrSchema = z.object({
-  photoId: uuidSchema.nullish(),
-  // base64 の上限。10MB 相当（base64 は約 4/3 に膨らむ）
-  imageBase64: z.string().min(1).max(14_000_000),
-  mimeType: z.string().max(100).optional(),
-  provider: aiProviderSchema,
-});
+/**
+ * OCR の入力。
+ * - 保存済みの写真は photoId だけ送る（画像はサーバーがストレージから読む）
+ * - 未保存のカメラ撮影は imageBase64 を直接送る
+ */
+export const aiOcrSchema = z
+  .object({
+    photoId: uuidSchema.nullish(),
+    // base64 の上限。10MB 相当（base64 は約 4/3 に膨らむ）
+    imageBase64: z.string().min(1).max(14_000_000).optional(),
+    mimeType: z.string().max(100).optional(),
+    provider: aiProviderSchema,
+  })
+  .refine((v) => Boolean(v.photoId) || Boolean(v.imageBase64), {
+    message: "photoId か imageBase64 のどちらかが必要です",
+  });
 
 /** 検証に失敗したら 400 を返す。成功時は型の付いた値を返す */
 export async function parseJsonBody<T extends z.ZodType>(

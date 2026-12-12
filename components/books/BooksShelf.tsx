@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   BookOpen, Star, Search, LayoutGrid, List, Plus, ArrowUpDown, X, Check,
 } from "lucide-react";
@@ -259,7 +260,7 @@ function GridView({ books }: { books: BookListItem[] }) {
         >
           <div className="aspect-[2/3] bg-indigo-50 dark:bg-indigo-950 relative">
             {book.coverUrl ? (
-              <img loading="lazy" src={book.coverUrl} alt={book.title} className="w-full h-full object-cover" />
+              <Image src={book.coverUrl} alt={book.title} fill sizes="(max-width: 640px) 45vw, 180px" className="object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
                 <BookOpen className="w-10 h-10 text-indigo-200 dark:text-indigo-700" />
@@ -311,9 +312,9 @@ function ListView({ books }: { books: BookListItem[] }) {
           href={`/books/${book.id}`}
           className="flex items-center gap-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 p-3 hover:border-indigo-200 dark:hover:border-indigo-700 hover:shadow-sm transition-all active:scale-95 active:opacity-70"
         >
-          <div className="w-10 h-14 bg-indigo-50 dark:bg-indigo-950 rounded-md overflow-hidden flex-shrink-0">
+          <div className="relative w-10 h-14 bg-indigo-50 dark:bg-indigo-950 rounded-md overflow-hidden flex-shrink-0">
             {book.coverUrl ? (
-              <img loading="lazy" src={book.coverUrl} alt={book.title} className="w-full h-full object-cover" />
+              <Image src={book.coverUrl} alt={book.title} fill sizes="40px" className="object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
                 <BookOpen className="w-5 h-5 text-indigo-200 dark:text-indigo-700" />

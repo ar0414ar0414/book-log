@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
 import Link from "next/link";
+import Image from "next/image";
 import { BookOpen, Pencil, Check, X } from "lucide-react";
 
 type ReadingBook = {
@@ -68,9 +69,9 @@ function ReadingBookCard({ book }: { book: ReadingBook }) {
       <div className="bg-gradient-to-r from-indigo-50 dark:from-indigo-950/50 to-white dark:to-slate-800 rounded-xl border border-indigo-100 dark:border-indigo-800 hover:border-indigo-300 dark:hover:border-indigo-600 transition-all overflow-hidden">
         {/* タップで詳細へ */}
         <Link href={`/books/${book.id}`} className="flex items-center gap-4 p-3 pb-2">
-          <div className="w-12 h-17 flex-shrink-0 rounded-lg overflow-hidden shadow-sm">
+          <div className="relative w-12 h-17 flex-shrink-0 rounded-lg overflow-hidden shadow-sm">
             {book.coverUrl ? (
-              <img loading="lazy" src={book.coverUrl} alt={book.title} className="w-full h-full object-cover" />
+              <Image src={book.coverUrl} alt={book.title} fill sizes="48px" className="object-cover" />
             ) : (
               <div className="w-full h-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center">
                 <BookOpen className="w-5 h-5 text-indigo-300 dark:text-indigo-500" />

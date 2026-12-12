@@ -104,13 +104,24 @@ describe("aiChatSchema", () => {
 });
 
 describe("aiOcrSchema", () => {
+  it("保存済みの写真は photoId だけで足りる（画像を往復させない）", () => {
+    expect(aiOcrSchema.safeParse({ photoId: UUID }).success).toBe(true);
+  });
+
+  it("未保存のカメラ撮影は imageBase64 を直接送れる", () => {
+    expect(aiOcrSchema.safeParse({ imageBase64: "AAAA", mimeType: "image/jpeg" }).success).toBe(true);
+  });
+
+  it("どちらも無ければ弾く", () => {
+    expect(aiOcrSchema.safeParse({ provider: "gemini" }).success).toBe(false);
+  });
+
   it("画像サイズに上限がある", () => {
     expect(aiOcrSchema.safeParse({ imageBase64: "a".repeat(14_000_001) }).success).toBe(false);
   });
 
-  it("photoId は省略可だが、渡すなら uuid", () => {
-    expect(aiOcrSchema.safeParse({ imageBase64: "a" }).success).toBe(true);
-    expect(aiOcrSchema.safeParse({ imageBase64: "a", photoId: "nope" }).success).toBe(false);
+  it("photoId は uuid のみ", () => {
+    expect(aiOcrSchema.safeParse({ photoId: "nope", imageBase64: "a" }).success).toBe(false);
   });
 });
 

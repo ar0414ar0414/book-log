@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { books, quotes, bookListColumns } from "@/db/schema";
 import { eq, and, desc, count } from "drizzle-orm";
 import Link from "next/link";
+import Image from "next/image";
 import { BookOpen, Quote, Star, Plus } from "lucide-react";
 import { STATUS_LABELS, STATUS_COLORS, cn } from "@/lib/utils";
 import type { BookStatus } from "@/types";
@@ -120,7 +121,7 @@ export default async function DashboardPage() {
                 className="flex items-center gap-3 bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-100 dark:border-slate-700 hover:border-indigo-200 dark:hover:border-indigo-700 transition-colors"
               >
                 {book.coverUrl ? (
-                  <img loading="lazy" src={book.coverUrl} alt={book.title} className="w-10 h-14 object-cover rounded" />
+                  <Image src={book.coverUrl} alt={book.title} width={40} height={56} className="w-10 h-14 object-cover rounded" />
                 ) : (
                   <div className="w-10 h-14 bg-indigo-50 dark:bg-indigo-950 rounded flex items-center justify-center">
                     <BookOpen className="w-5 h-5 text-indigo-300 dark:text-indigo-600" />

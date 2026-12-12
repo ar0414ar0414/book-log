@@ -5,6 +5,7 @@ import { books, quotes, photos, aiConversations, tags, quoteTags } from "@/db/sc
 import { eq, and, inArray, desc, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, BookOpen, Loader2 } from "lucide-react";
 import { STATUS_LABELS, STATUS_COLORS, cn } from "@/lib/utils";
 import type { BookStatus } from "@/types";
@@ -113,7 +114,7 @@ function BookShell({ book }: { book: BookRow }) {
 
       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-4 flex gap-4">
         {book.coverUrl ? (
-          <img src={book.coverUrl} alt={book.title} className="w-20 h-28 object-cover rounded-lg shadow flex-shrink-0" />
+          <Image src={book.coverUrl} alt={book.title} width={80} height={112} className="w-20 h-28 object-cover rounded-lg shadow flex-shrink-0" />
         ) : (
           <div className="w-20 h-28 bg-indigo-50 dark:bg-indigo-950 rounded-lg flex items-center justify-center flex-shrink-0">
             <BookOpen className="w-8 h-8 text-indigo-200 dark:text-indigo-700" />

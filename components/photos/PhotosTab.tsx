@@ -134,25 +134,22 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
     setOcrLoading(photo.id);
     setOcrError(null);
     try {
-      const response = await fetch(photo.url);
-      const blob = await response.blob();
-      const reader = new FileReader();
-      reader.readAsDataURL(blob);
-      reader.onload = async () => {
-        const base64 = (reader.result as string).split(",")[1];
-        const res = await fetch("/api/ai/ocr", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ photoId: photo.id, imageBase64: base64, mimeType: blob.type, provider }),
-        });
-        const data = await res.json();
-        if (!res.ok) { setOcrError(data.message ?? "エラーが発生しました"); setOcrLoading(null); return; }
-        setPhotoList((p) => p.map((item) => item.id === photo.id ? { ...item, extractedText: data.text } : item));
-        if (selectedPhoto?.id === photo.id) setSelectedPhoto((p) => p ? { ...p, extractedText: data.text } : p);
-        setOcrLoading(null);
-      };
+      // 画像は送らない。サーバーが storage_path から直接読む
+      const res = await fetch("/api/ai/ocr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photoId: photo.id, provider }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setOcrError(data.message ?? "エラーが発生しました");
+        return;
+      }
+      setPhotoList((p) => p.map((item) => item.id === photo.id ? { ...item, extractedText: data.text } : item));
+      if (selectedPhoto?.id === photo.id) setSelectedPhoto((p) => p ? { ...p, extractedText: data.text } : p);
     } catch {
       setOcrError("AI処理中にエラーが発生しました。もう一度お試しください。");
+    } finally {
       setOcrLoading(null);
     }
   }
@@ -250,6 +247,8 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
               className="relative block w-full text-left rounded-xl overflow-hidden border border-slate-100 dark:border-slate-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
             >
               {/* ボタン自体に名前を付けているので、画像は装飾として扱う */}
+              {/* 署名付き URL は毎回変わり next/image の最適化が効かないため <img> を使う */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={photo.url}
                 alt=""
@@ -302,6 +301,8 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
 
           {/* 拡大中は画面からはみ出させ、スクロールで見たい場所へ移動できるようにする */}
           <div className={cn("min-h-full flex items-center justify-center", zoomed && "min-w-max")}>
+            {/* 署名付き URL は毎回変わり next/image の最適化が効かないため <img> を使う */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={fullscreenPhoto}
               alt={photoAlt(selectedPhoto?.caption)}
@@ -381,6 +382,8 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
             {/* 画像（タップで拡大）。モバイルでは cursor が見えないので
                 拡大できることが分かるボタンを重ねておく */}
             <div className="relative">
+              {/* 署名付き URL は毎回変わり next/image の最適化が効かないため <img> を使う */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={selectedPhoto.url}
                 alt={photoAlt(selectedPhoto.caption)}

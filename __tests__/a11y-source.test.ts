@@ -174,19 +174,41 @@ describe("クリックできる要素", () => {
 
 describe("画像", () => {
   it("一覧・グリッドの画像は遅延読み込みする", () => {
-    // 一覧に並ぶ画像を一度に全部取りに行かせない
+    // 一覧に並ぶ画像を一度に全部取りに行かせない。
+    // next/image は既定が遅延なので priority が付いていないことを見る。
+    // 素の <img> には loading="lazy" を要求する。
     const lists = [
       "components/books/BooksShelf.tsx",
       "components/quotes/QuotesView.tsx",
       "components/books/ReadingBooksWidget.tsx",
       "app/(app)/dashboard/page.tsx",
+      "components/photos/PhotosTab.tsx",
     ];
     for (const f of lists) {
       const src = read(f);
-      const imgs = (src.match(/<img\b/g) ?? []).length;
+      const rawImgs = (src.match(/<img\b/g) ?? []).length;
       const lazy = (src.match(/loading="lazy"/g) ?? []).length;
-      expect(lazy, `${f} の img ${imgs} 件に対し lazy が ${lazy} 件`).toBe(imgs);
+      // PhotosTab は拡大・モーダルの画像が即時でよいので、一覧ぶんだけ満たせばよい
+      if (f.includes("PhotosTab")) {
+        expect(lazy, `${f} の一覧画像に lazy が無い`).toBeGreaterThan(0);
+      } else {
+        expect(lazy, `${f} の <img> ${rawImgs} 件に対し lazy が ${lazy} 件`).toBe(rawImgs);
+      }
+      expect(src, `${f} の一覧画像に priority は付けない`).not.toContain("priority");
     }
+  });
+
+  it("表紙は next/image、Supabase の写真は <img> のまま扱う", () => {
+    // 署名付き URL は毎回変わるため、next/image に通すと最適化キャッシュが効かない
+    for (const f of ["components/books/BooksShelf.tsx", "components/quotes/QuotesView.tsx"]) {
+      expect(read(f)).toContain('from "next/image"');
+    }
+    const photos = read("components/photos/PhotosTab.tsx");
+    expect(photos).not.toContain('from "next/image"');
+
+    const config = readFileSync("next.config.ts", "utf8");
+    expect(config).toContain("books.google.com");
+    expect(config, "使わない設定は残さない").not.toContain("supabase.co");
   });
 
   it("写真の代替テキストは1か所の関数に揃えてある", () => {

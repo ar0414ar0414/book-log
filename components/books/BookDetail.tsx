@@ -5,6 +5,7 @@ import { BookOpen, Star, Quote, Image as ImageIcon, Bot, Trash2, ArrowLeft, Spar
 import { useAiProvider } from "@/hooks/useAiProvider";
 import { useDialog } from "@/hooks/useDialog";
 import Link from "next/link";
+import Image from "next/image";
 import { cn, STATUS_LABELS, STATUS_COLORS, formatDate, localizeGenre } from "@/lib/utils";
 import type { BookStatus } from "@/types";
 import QuotesTab from "@/components/quotes/QuotesTab";
@@ -324,7 +325,7 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
         onTouchEnd={handleCardTouchEnd}
       >
         {book.coverUrl ? (
-          <img src={book.coverUrl} alt={book.title} className="w-20 h-28 object-cover rounded-lg shadow flex-shrink-0" />
+          <Image src={book.coverUrl} alt={book.title} width={80} height={112} className="w-20 h-28 object-cover rounded-lg shadow flex-shrink-0" />
         ) : (
           <div className="w-20 h-28 bg-indigo-50 dark:bg-indigo-950 rounded-lg flex items-center justify-center flex-shrink-0">
             <BookOpen className="w-8 h-8 text-indigo-200 dark:text-indigo-700" />

@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Quote, Star, BookOpen, Search, X, Share2, Loader2, Check } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
@@ -215,7 +216,7 @@ export default function QuotesView({ items }: { items: QuoteItem[] }) {
               <div className="flex items-center justify-between">
                 <Link href={`/books/${book.id}`} className="flex items-center gap-2 hover:opacity-70 transition-opacity min-w-0 flex-1 mr-2">
                   {book.coverUrl ? (
-                    <img loading="lazy" src={book.coverUrl} alt={book.title} className="w-6 h-8 object-cover rounded flex-shrink-0" />
+                    <Image src={book.coverUrl} alt={book.title} width={24} height={32} className="w-6 h-8 object-cover rounded flex-shrink-0" />
                   ) : (
                     <BookOpen className="w-4 h-4 text-indigo-300 dark:text-indigo-600 flex-shrink-0" />
                   )}
