@@ -95,6 +95,16 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
     setActiveTab("quotes");
   }
   const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deleteDialogRef = useDialog<HTMLDivElement>(confirmDelete, () => setConfirmDelete(false));
+
+  // 本を消すと紐づくものも連鎖して消える（DB 側が ON DELETE CASCADE）
+  const deletedCounts = [
+    initialQuotes.length > 0 ? `引用${initialQuotes.length}件` : null,
+    initialPhotos.length > 0 ? `写真${initialPhotos.length}枚` : null,
+    initialChat.length > 0 ? `AIとの会話${initialChat.length}件` : null,
+  ].filter((v): v is string => v !== null);
   const [status, setStatus] = useState<BookStatus>(book.status as BookStatus);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [rating, setRating] = useState<number>(book.rating ?? 0);
@@ -318,10 +328,21 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
   }
 
   async function handleDelete() {
-    if (!confirm(`「${book.title}」を削除しますか？`)) return;
     setDeleting(true);
-    await fetch(`/api/books/${book.id}`, { method: "DELETE" });
-    router.push("/books");
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/books/${book.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        // 以前は結果を見ずに一覧へ戻していたため、失敗しても消えたように見えた
+        setDeleteError("削除できませんでした。通信状況を確認してもう一度お試しください。");
+        return;
+      }
+      router.push("/books");
+    } catch {
+      setDeleteError("削除できませんでした。通信状況を確認してもう一度お試しください。");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -330,7 +351,7 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
         <Link href="/books" className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors active:scale-90 active:opacity-60">
           <ArrowLeft className="w-5 h-5 text-slate-600 dark:text-slate-400" />
         </Link>
-        <button aria-label="この本を削除" onClick={handleDelete} disabled={deleting} className="p-2 hover:bg-red-50 dark:hover:bg-red-950/50 text-red-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors">
+        <button aria-label="この本を削除" onClick={() => setConfirmDelete(true)} disabled={deleting} className="p-2 hover:bg-red-50 dark:hover:bg-red-950/50 text-red-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors">
           <Trash2 className="w-4 h-4" />
         </button>
       </div>
@@ -596,6 +617,62 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
           )}
         </div>
       </div>
+
+      {/* 削除確認。本を消すと引用・写真・AIの会話も一緒に消えるため、
+          何が失われるかを具体的に出す */}
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-4">
+          <div
+            ref={deleteDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="本の削除"
+            tabIndex={-1}
+            className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-sm p-5 space-y-4 outline-none"
+          >
+            <div className="space-y-2">
+              <h2 className="font-bold text-slate-900 dark:text-slate-100">
+                「{book.title}」を削除しますか？
+              </h2>
+              {deletedCounts.length > 0 ? (
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  この本に紐づく{deletedCounts.join("・")}も一緒に削除されます。
+                  <span className="block mt-1 text-red-600 dark:text-red-400">元に戻せません。</span>
+                </p>
+              ) : (
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  <span className="text-red-600 dark:text-red-400">元に戻せません。</span>
+                </p>
+              )}
+            </div>
+
+            {deleteError && (
+              <div role="alert" className="flex items-start gap-2 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl px-3 py-2.5">
+                <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+                <p className="text-xs text-red-700 dark:text-red-300">{deleteError}</p>
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => setConfirmDelete(false)}
+                disabled={deleting}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+              >
+                キャンセル
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={deleting}
+                className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
+                {deleting ? "削除中..." : "削除する"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 読了ポップアップ */}
       {showPostPopup && (
