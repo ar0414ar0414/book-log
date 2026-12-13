@@ -65,7 +65,11 @@ describe("本の削除", () => {
   });
 
   it("キャンセルすると何も起きない", async () => {
-    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      void _url;
+      void init;
+      return new Response("{}", { status: 200 });
+    });
     vi.stubGlobal("fetch", fetchMock);
     const user = await openConfirm();
     await user.click(screen.getByRole("button", { name: "キャンセル" }));
