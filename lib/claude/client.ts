@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { AiClient, ChatMessage } from "@/lib/ai/provider";
+import type { AiClient } from "@/lib/ai/provider";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
 const MODEL = "claude-haiku-4-5-20251001";

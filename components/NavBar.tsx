@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { BookOpen, Quote, LayoutDashboard, LogOut, BarChart2, Settings } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import type { User } from "@supabase/supabase-js";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -16,7 +15,7 @@ const navItems = [
   { href: "/settings", icon: Settings, label: "設定" },
 ];
 
-export default function NavBar({ user }: { user: User }) {
+export default function NavBar() {
   const pathname = usePathname();
   const router = useRouter();
   const supabase = createClient();

@@ -7,7 +7,7 @@ import { useDialog } from "@/hooks/useDialog";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { cn, STATUS_LABELS, STATUS_COLORS, formatDate, localizeGenre } from "@/lib/utils";
+import { cn, STATUS_COLORS, formatDate, localizeGenre } from "@/lib/utils";
 import type { BookStatus } from "@/types";
 import QuotesTab from "@/components/quotes/QuotesTab";
 

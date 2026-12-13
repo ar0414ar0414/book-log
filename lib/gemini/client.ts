@@ -1,5 +1,5 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import type { AiClient, ChatMessage } from "@/lib/ai/provider";
+import type { AiClient } from "@/lib/ai/provider";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 

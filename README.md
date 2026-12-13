@@ -161,7 +161,8 @@ CI では疎通確認が目的ではないのでダミー値を渡していま�
 
 GitHub Actions で `typecheck → lint → test → build` を実行します。
 
-ESLint のエラーは 0 件です（警告のみ残っています）。
+ESLint は警告も含めて 0 件です。`--max-warnings=0` を付けてあるので、
+警告が 1 件でも増えると CI が落ちます。
 
 ## デプロイ
 

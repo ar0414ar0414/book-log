@@ -104,7 +104,7 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
     if (!el) return;
     el.scrollLeft = zoomed ? (el.scrollWidth - el.clientWidth) / 2 : 0;
     el.scrollTop = zoomed ? (el.scrollHeight - el.clientHeight) / 2 : 0;
-  }, [zoomed, fullscreenOpen]);
+  }, [zoomed, fullscreenOpen, fullscreenRef]);
 
 
   async function handleUpload(files: FileList | null) {

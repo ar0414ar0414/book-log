@@ -85,7 +85,6 @@ export default function BooksShelf({
     document.cookie = viewModeCookie(mode);
   }
 
-  const currentSort = SORT_OPTIONS.find((o) => o.value === sortKey)!;
 
   const filtered = useMemo(() => {
     let result = statusFilter
