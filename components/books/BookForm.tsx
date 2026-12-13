@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Search, BookOpen, Star, X, ScanBarcode } from "lucide-react";
+import { Search, BookOpen, Star, X, ScanBarcode, AlertCircle } from "lucide-react";
+import Link from "next/link";
 import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
 import { cn } from "@/lib/utils";
 import type { GoogleBookInfo } from "@/lib/google-books/search";
@@ -28,6 +29,7 @@ export default function BookForm() {
   const [results, setResults] = useState<GoogleBookInfo[]>([]);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<{ message: string; bookId: string | null } | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [form, setForm] = useState({
     title: "",
@@ -95,6 +97,7 @@ export default function BookForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
+    setSubmitError(null);
     try {
       const res = await fetch("/api/books", {
         method: "POST",
@@ -109,7 +112,14 @@ export default function BookForm() {
       if (res.ok) {
         const book = await res.json();
         router.push(`/books/${book.id}`);
+        return;
       }
+      // 以前は失敗を黙って捨てており、登録ボタンを押しても何も起きなかった
+      const data = await res.json().catch(() => null);
+      setSubmitError({
+        message: data?.message ?? "登録できませんでした。",
+        bookId: typeof data?.bookId === "string" ? data.bookId : null,
+      });
     } finally {
       setSaving(false);
     }
@@ -340,6 +350,23 @@ export default function BookForm() {
           />
         </div>
       </div>
+
+      {submitError && (
+        <div role="alert" className="flex items-start gap-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2.5">
+          <AlertCircle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+          <div className="flex-1 space-y-1">
+            <p className="text-xs text-amber-800 dark:text-amber-200">{submitError.message}</p>
+            {submitError.bookId && (
+              <Link
+                href={`/books/${submitError.bookId}`}
+                className="inline-block text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+              >
+                登録済みの本を開く
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
 
       <button
         type="submit"
