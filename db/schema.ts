@@ -1,11 +1,15 @@
 import { pgTable, text, integer, timestamp, boolean, real, uuid, primaryKey, index } from "drizzle-orm/pg-core";
 
+// 時刻カラムは実 DB が TIMESTAMPTZ なので withTimezone を付けて合わせる。
+// drizzle の timestamp() 既定は timezone 無しで、放置すると
+// drizzle-kit が「型を変える」差分を出してしまう。
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey(),
   email: text("email").notNull().unique(),
   name: text("name"),
   avatarUrl: text("avatar_url"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const books = pgTable("books", {
@@ -21,8 +25,8 @@ export const books = pgTable("books", {
   description: text("description"),
   status: text("status").notNull().default("want"), // want / reading / done
   rating: real("rating"),
-  startedAt: timestamp("started_at"),
-  finishedAt: timestamp("finished_at"),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
   memo: text("memo"),
   preMemo: text("pre_memo"),
   postMemo: text("post_memo"),
@@ -30,8 +34,8 @@ export const books = pgTable("books", {
   aiSummary: text("ai_summary"),
   currentPage: integer("current_page"),
   pageCount: integer("page_count"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   index("books_user_id_updated_at_idx").on(t.userId, t.updatedAt.desc()),
 ]);
@@ -45,7 +49,7 @@ export const quotes = pgTable("quotes", {
   chapter: text("chapter"),
   memo: text("memo"),
   isFavorite: boolean("is_favorite").default(false).notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   index("quotes_user_id_created_at_idx").on(t.userId, t.createdAt),
   index("quotes_book_id_created_at_idx").on(t.bookId, t.createdAt),
@@ -56,7 +60,7 @@ export const tags = pgTable("tags", {
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   color: text("color").default("#6366f1"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   index("tags_user_id_created_at_idx").on(t.userId, t.createdAt),
 ]);
@@ -78,7 +82,7 @@ export const photos = pgTable("photos", {
   extractedText: text("extracted_text"),
   // 容量上限の判定に使う。既存行はストレージのメタデータから埋めてある
   sizeBytes: integer("size_bytes"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   index("photos_book_id_created_at_idx").on(t.bookId, t.createdAt),
   index("photos_user_id_idx").on(t.userId),
@@ -90,7 +94,7 @@ export const aiConversations = pgTable("ai_conversations", {
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   role: text("role").notNull(), // user / assistant
   content: text("content").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   index("ai_conversations_book_id_created_at_idx").on(t.bookId, t.createdAt),
 ]);
