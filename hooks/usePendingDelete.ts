@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 /**
  * 削除を少し待ってから実行し、その間は取り消せるようにする。
@@ -57,5 +57,5 @@ export function usePendingDelete() {
     return true;
   }, []);
 
-  return { schedule, cancel };
+  return useMemo(() => ({ schedule, cancel }), [schedule, cancel]);
 }

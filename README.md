@@ -146,6 +146,7 @@ CI では疎通確認が目的ではないのでダミー値を渡していま�
 | `npm run dev` | 開発サーバー |
 | `npm run build` / `npm start` | 本番ビルド / 起動 |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run verify` | 型チェック → lint → テストをまとめて実行（CI と同じ内容） |
 | `npm run lint` | ESLint |
 | `npm test` | Vitest（1 回実行） |
 | `npm run test:watch` | Vitest（監視） |
