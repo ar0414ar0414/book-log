@@ -5,12 +5,31 @@ import { BookOpen, Star, Quote, Image as ImageIcon, Bot, Trash2, ArrowLeft, Spar
 import { useAiProvider } from "@/hooks/useAiProvider";
 import { useDialog } from "@/hooks/useDialog";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { cn, STATUS_LABELS, STATUS_COLORS, formatDate, localizeGenre } from "@/lib/utils";
 import type { BookStatus } from "@/types";
 import QuotesTab from "@/components/quotes/QuotesTab";
-import PhotosTab from "@/components/photos/PhotosTab";
-import AiChatTab from "@/components/ai/AiChatTab";
+
+// 写真タブと AI タブは開くまで使わない。既定は引用タブなので、
+// ここを静的に読み込むと画像圧縮ライブラリなどを常に抱えることになる。
+// （バーコード読取が BookForm で既にこの形になっている）
+const PhotosTab = dynamic(() => import("@/components/photos/PhotosTab"), {
+  ssr: false,
+  loading: () => <TabLoading />,
+});
+const AiChatTab = dynamic(() => import("@/components/ai/AiChatTab"), {
+  ssr: false,
+  loading: () => <TabLoading />,
+});
+
+function TabLoading() {
+  return (
+    <div className="py-12 flex justify-center" role="status" aria-label="読み込み中">
+      <Loader2 className="w-5 h-5 text-slate-300 dark:text-slate-600 animate-spin" />
+    </div>
+  );
+}
 import { useRouter } from "next/navigation";
 import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
 

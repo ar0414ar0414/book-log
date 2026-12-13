@@ -4,7 +4,6 @@ import { useState, useRef, useEffect } from "react";
 import { Camera, Upload, Trash2, FileText, Loader2, Image as ImageIcon, MessageSquare, X, AlertCircle, Check, Quote, Maximize2, Minimize2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
-import imageCompression from "browser-image-compression";
 import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
 import { useAiProvider } from "@/hooks/useAiProvider";
 import { useDialog } from "@/hooks/useDialog";
@@ -113,6 +112,9 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
     setUploading(true);
     setUploadError(null);
     try {
+      // 120KB ほどあるので、実際にアップロードするまで読み込まない
+      const { default: imageCompression } = await import("browser-image-compression");
+
       for (const file of Array.from(files)) {
         const compressed = await imageCompression(file, {
           maxSizeMB: 1,

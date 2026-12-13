@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import BookDetail from "@/components/books/BookDetail";
 
 const push = vi.fn();
@@ -44,13 +44,13 @@ function tabArea(container: HTMLElement): HTMLElement {
 }
 
 describe("タブのスワイプ切り替え", () => {
-  it("横に大きくスワイプするとタブが切り替わる", () => {
+  it("横に大きくスワイプするとタブが切り替わる", async () => {
     const { container } = setup();
     const area = tabArea(container);
     fireEvent.touchStart(area, { touches: [touch(300, 100)] });
     fireEvent.touchEnd(area, { touches: [], changedTouches: [touch(180, 105)] });
-    // 写真タブへ
-    expect(screen.queryByText("写真がありません")).toBeTruthy();
+    // 写真タブは遅延読み込みなので、読み込み完了を待つ
+    await waitFor(() => expect(screen.queryByText("写真がありません")).toBeTruthy());
   });
 
   it("ピンチ（2本指）ではタブが切り替わらない", () => {
