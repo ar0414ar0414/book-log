@@ -9,6 +9,7 @@ import {
 import { cn, STATUS_LABELS, STATUS_COLORS } from "@/lib/utils";
 import type { BookListItem, BookStatus } from "@/types";
 import { viewModeCookie, type ViewMode } from "@/lib/view-mode";
+import { normalizeForSearch, matchesNormalized } from "@/lib/search";
 
 type SortKey = "createdAt_desc" | "createdAt_asc" | "title_asc" | "rating_desc" | "finishedAt_desc";
 
@@ -86,20 +87,22 @@ export default function BooksShelf({
   }
 
 
+  // 検索語は打つたびに変わるので、正規化した書名・著者は books 側で一度だけ作る
+  const searchIndex = useMemo(
+    () => new Map(books.map((b) => [b.id, [b.title, b.author ?? ""].map(normalizeForSearch)])),
+    [books]
+  );
+
   const filtered = useMemo(() => {
     let result = statusFilter
       ? books.filter((b) => b.status === statusFilter)
       : books;
-    if (query.trim()) {
-      const q = query.trim().toLowerCase();
-      result = result.filter(
-        (b) =>
-          b.title.toLowerCase().includes(q) ||
-          (b.author ?? "").toLowerCase().includes(q)
-      );
+    const q = normalizeForSearch(query);
+    if (q) {
+      result = result.filter((b) => matchesNormalized(searchIndex.get(b.id) ?? [], q));
     }
     return sortBooks(result, sortKey);
-  }, [books, statusFilter, query, sortKey]);
+  }, [books, statusFilter, query, sortKey, searchIndex]);
 
   return (
     <div className="space-y-4">

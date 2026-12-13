@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Quote, Star, BookOpen, Search, X, Share2, Loader2, Check } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
+import { normalizeForSearch, matchesNormalized } from "@/lib/search";
 
 interface QuoteItem {
   quote: {
@@ -59,20 +60,28 @@ export default function QuotesView({ items }: { items: QuoteItem[] }) {
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ja"));
   }, [items]);
 
+  // 検索語は打つたびに変わるので、正規化した本文は items 側で一度だけ作る
+  const searchIndex = useMemo(
+    () =>
+      new Map(
+        items.map((i) => [
+          i.quote.id,
+          [i.quote.text, i.quote.memo ?? "", i.book.title].map(normalizeForSearch),
+        ])
+      ),
+    [items]
+  );
+
   const filtered = useMemo(() => {
     let result = [...items].reverse();
     if (favOnly) result = result.filter((i) => i.quote.isFavorite);
     if (selectedTag) result = result.filter((i) => i.tags.some((t) => t.id === selectedTag));
-    if (query.trim()) {
-      const q = query.trim().toLowerCase();
-      result = result.filter(
-        (i) =>
-          i.quote.text.toLowerCase().includes(q) ||
-          (i.quote.memo ?? "").toLowerCase().includes(q)
-      );
+    const q = normalizeForSearch(query);
+    if (q) {
+      result = result.filter((i) => matchesNormalized(searchIndex.get(i.quote.id) ?? [], q));
     }
     return result;
-  }, [items, favOnly, selectedTag, query]);
+  }, [items, favOnly, selectedTag, query, searchIndex]);
 
   const hasFilter = favOnly || selectedTag !== null || query.trim() !== "";
 
@@ -94,8 +103,8 @@ export default function QuotesView({ items }: { items: QuoteItem[] }) {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  aria-label="引用・メモを検索"
-                  placeholder="引用・メモを検索..."
+                  aria-label="引用・メモ・書名を検索"
+                  placeholder="引用・メモ・書名を検索..."
                   className="flex-1 min-w-0 text-sm bg-transparent focus:outline-none text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
                 {query && (
