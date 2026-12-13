@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { screen, cleanup, fireEvent } from "@testing-library/react";
+import { renderApp } from "./test-utils";
 import userEvent from "@testing-library/user-event";
 import PhotosTab from "@/components/photos/PhotosTab";
 
@@ -20,7 +21,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 async function openModal(user: ReturnType<typeof userEvent.setup>) {
-  render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+  renderApp(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
   await user.click(screen.getByRole("button", { name: "メモを開く" }));
   return screen.findByRole("dialog", { name: "写真の詳細" });
 }
@@ -86,7 +87,7 @@ describe("フォーカスの扱い", () => {
 
   it("閉じると元のフォーカス位置へ戻る", async () => {
     const user = userEvent.setup();
-    render(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
+    renderApp(<PhotosTab bookId="b" initialPhotos={[photo]} onOcrToQuote={() => {}} />);
     const trigger = screen.getByRole("button", { name: "メモを開く" });
     trigger.focus();
     await user.click(trigger);

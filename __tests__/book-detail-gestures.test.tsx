@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { renderApp } from "./test-utils";
 import BookDetail from "@/components/books/BookDetail";
 
 const push = vi.fn();
@@ -15,7 +16,7 @@ const book = {
 };
 
 function setup(props: Partial<React.ComponentProps<typeof BookDetail>> = {}) {
-  return render(
+  return renderApp(
     <BookDetail
       book={book}
       initialQuotes={[]}

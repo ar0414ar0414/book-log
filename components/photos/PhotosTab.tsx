@@ -8,6 +8,7 @@ import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
 import { useAiProvider } from "@/hooks/useAiProvider";
 import { useDialog } from "@/hooks/useDialog";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/components/ui/Toast";
 
 interface PhotoItem {
   id: string; url: string; caption: string | null; extractedText: string | null; createdAt: Date;
@@ -56,6 +57,7 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { provider } = useAiProvider();
+  const toast = useToast();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const deletingRef = useRef(false);
@@ -224,13 +226,20 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
     deletingRef.current = true;
     setDeleting(true);
     try {
-      await fetch(`/api/photos/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/photos/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        // 消えていないのに閉じてしまうと、消えたように見えてしまう
+        toast.error("写真を削除できませんでした。");
+        return;
+      }
       // 削除IDをsessionStorageに記録 → 次回マウント時に initialPhotos からフィルターされる
       addDeletedId(id);
       setPhotoList((p) => p.filter((item) => item.id !== id));
       setSelectedPhoto(null);
       setConfirmingDelete(false);
       router.refresh();
+    } catch {
+      toast.error("写真を削除できませんでした。通信状況を確認してください。");
     } finally {
       deletingRef.current = false;
       setDeleting(false);

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { screen, cleanup } from "@testing-library/react";
+import { renderApp } from "./test-utils";
 import userEvent from "@testing-library/user-event";
 import BookDetail from "@/components/books/BookDetail";
 
@@ -18,7 +19,7 @@ const quote = { id: "q1", text: "引用", pageNumber: null, chapter: null, memo:
 const photo = { id: "p1", url: "https://x/y.jpg", caption: null, extractedText: null, createdAt: new Date() };
 
 function setup(extra: Partial<React.ComponentProps<typeof BookDetail>> = {}) {
-  return render(
+  return renderApp(
     <BookDetail book={book} initialQuotes={[quote]} initialPhotos={[photo]} initialChat={[]}
       initialTags={[]} prevId={null} nextId={null} {...extra} />
   );
@@ -56,7 +57,7 @@ describe("本の削除", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
     const user = userEvent.setup();
     cleanup();
-    render(<BookDetail book={book} initialQuotes={[]} initialPhotos={[]} initialChat={[]}
+    renderApp(<BookDetail book={book} initialQuotes={[]} initialPhotos={[]} initialChat={[]}
       initialTags={[]} prevId={null} nextId={null} />);
     await user.click(screen.getByRole("button", { name: "この本を削除" }));
     const dialog = await screen.findByRole("dialog", { name: "本の削除" });

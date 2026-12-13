@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import NavBar from "@/components/NavBar";
 import OfflineBanner from "@/components/OfflineBanner";
+import { ToastProvider } from "@/components/ui/Toast";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -10,6 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!user) redirect("/login");
 
   return (
+    <ToastProvider>
     <div className="min-h-screen flex flex-col">
       <NavBar />
       <OfflineBanner />
@@ -17,5 +19,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {children}
       </main>
     </div>
+    </ToastProvider>
   );
 }

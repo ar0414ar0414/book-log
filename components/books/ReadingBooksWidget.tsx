@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useToast } from "@/components/ui/Toast";
 import { useDialog } from "@/hooks/useDialog";
 import Link from "next/link";
 import Image from "next/image";
@@ -16,6 +17,7 @@ type ReadingBook = {
 };
 
 function ReadingBookCard({ book }: { book: ReadingBook }) {
+  const toast = useToast();
   const [currentPage, setCurrentPage] = useState(book.currentPage ?? 0);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -32,13 +34,19 @@ function ReadingBookCard({ book }: { book: ReadingBook }) {
     setCurrentPage(clamped);
     setSaving(true);
     try {
-      await fetch(`/api/books/${book.id}`, {
+      const res = await fetch(`/api/books/${book.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ currentPage: clamped }),
       });
+      // 通信は通ったがサーバーが拒否した場合も戻す
+      if (!res.ok) {
+        setCurrentPage(prev);
+        toast.error("ページ数を保存できませんでした。");
+      }
     } catch {
       setCurrentPage(prev);
+      toast.error("ページ数を保存できませんでした。通信状況を確認してください。");
     } finally {
       setSaving(false);
     }

@@ -17,17 +17,28 @@ const read = (f: string) => readFileSync(f, "utf8");
 /**
  * 中身がアイコン（JSX 要素）だけかどうか。
  * {label} のように変数で文字を出すボタンは名前があるとみなす。
+ *
+ * 単純な正規表現だと className={cn(a < b ? ... )} のように
+ * 属性の中に < > がある場合にタグの区切りを読み違えるため、
+ * 波かっこと文字列を見ながら走査する。
  */
+function stripJsxTags(src: string): string {
+  let out = "";
+  let i = 0;
+  while (i < src.length) {
+    if (src[i] !== "<") {
+      out += src[i++];
+      continue;
+    }
+    const end = findTagEnd(src, i);
+    if (end === -1) { out += src.slice(i); break; }
+    i = end + 1; // タグ全体を捨てる
+  }
+  return out;
+}
+
 function isIconOnly(inner: string): boolean {
-  let prev: string;
-  let cur = inner;
-  // 内側から JSX 要素を消していく
-  do {
-    prev = cur;
-    cur = cur.replace(/<([A-Za-z][\w.]*)\b[^<>]*\/>/g, "");
-    cur = cur.replace(/<([A-Za-z][\w.]*)\b[^<>]*>([^<>]*)<\/\1>/g, "$2");
-  } while (cur !== prev);
-  return cur.trim().length === 0;
+  return stripJsxTags(inner).trim().length === 0;
 }
 
 /**

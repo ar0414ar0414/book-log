@@ -8,6 +8,7 @@ import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
 import { cn } from "@/lib/utils";
 import { useAiProvider } from "@/hooks/useAiProvider";
 import { useDialog } from "@/hooks/useDialog";
+import { useToast } from "@/components/ui/Toast";
 
 const SS_KEY = "folio_deleted_quotes";
 function getDeletedIds(): Set<string> {
@@ -17,6 +18,12 @@ function addDeletedId(id: string) {
   try {
     const s = getDeletedIds(); s.add(id);
     sessionStorage.setItem(SS_KEY, JSON.stringify([...s]));
+  } catch {}
+}
+function removeDeletedId(id: string) {
+  try {
+    const set = getDeletedIds(); set.delete(id);
+    sessionStorage.setItem(SS_KEY, JSON.stringify([...set]));
   } catch {}
 }
 function clearDeletedIds() {
@@ -62,6 +69,7 @@ export default function QuotesTab({
 }) {
   const router = useRouter();
   const { provider } = useAiProvider();
+  const toast = useToast();
   const [quoteList, setQuoteList] = useState(() => {
     if (typeof window === "undefined") return initialQuotes;
     const deleted = getDeletedIds();
@@ -218,13 +226,26 @@ export default function QuotesTab({
   }
 
   async function handleDelete(id: string) {
+    // 先に画面から消し、失敗したら戻す
+    const removed = quoteList.find((item) => item.id === id);
+    const removedAt = quoteList.findIndex((item) => item.id === id);
     addDeletedId(id);
     setQuoteList((q) => q.filter((item) => item.id !== id));
     try {
-      await fetch(`/api/quotes/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/quotes/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("delete failed");
       router.refresh();
     } catch {
-      // 失敗時は再取得で復元される
+      // 消えたように見せたまま終わらせない
+      removeDeletedId(id);
+      if (removed) {
+        setQuoteList((q) => {
+          const next = [...q];
+          next.splice(Math.max(removedAt, 0), 0, removed);
+          return next;
+        });
+      }
+      toast.error("引用を削除できませんでした。");
     }
   }
 
@@ -235,6 +256,11 @@ export default function QuotesTab({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: newTagName.trim(), color: newTagColor }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      toast.error(data?.message ?? "タグを作成できませんでした。");
+      return null;
+    }
     const tag: TagItem = await res.json();
     setUserTags((t) => [...t, tag]);
     setNewTagName("");
@@ -244,11 +270,15 @@ export default function QuotesTab({
   async function addTagToQuote(quoteId: string, tagId: string) {
     const tag = userTags.find((t) => t.id === tagId);
     if (!tag) return;
-    await fetch(`/api/quotes/${quoteId}/tags`, {
+    const res = await fetch(`/api/quotes/${quoteId}/tags`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tagId }),
     });
+    if (!res.ok) {
+      toast.error("タグを付けられませんでした。");
+      return;
+    }
     setQuoteList((list) => list.map((q) =>
       q.id === quoteId && !q.tags.find((t) => t.id === tagId)
         ? { ...q, tags: [...q.tags, tag] }
@@ -258,7 +288,11 @@ export default function QuotesTab({
   }
 
   async function removeTagFromQuote(quoteId: string, tagId: string) {
-    await fetch(`/api/quotes/${quoteId}/tags?tagId=${tagId}`, { method: "DELETE" });
+    const res = await fetch(`/api/quotes/${quoteId}/tags?tagId=${tagId}`, { method: "DELETE" });
+    if (!res.ok) {
+      toast.error("タグを外せませんでした。");
+      return;
+    }
     setQuoteList((list) => list.map((q) =>
       q.id === quoteId ? { ...q, tags: q.tags.filter((t) => t.id !== tagId) } : q
     ));
@@ -276,13 +310,21 @@ export default function QuotesTab({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: preset.name, color: preset.color }),
     });
+    if (!res.ok) {
+      toast.error("タグを作成できませんでした。");
+      return;
+    }
     const tag: TagItem = await res.json();
     setUserTags((t) => [...t, tag]);
     await addTagToQuote(quoteId, tag.id);
   }
 
   async function handleDeleteTag(tagId: string) {
-    await fetch(`/api/tags/${tagId}`, { method: "DELETE" });
+    const res = await fetch(`/api/tags/${tagId}`, { method: "DELETE" });
+    if (!res.ok) {
+      toast.error("タグを削除できませんでした。");
+      return;
+    }
     setUserTags((t) => t.filter((tag) => tag.id !== tagId));
     setQuoteList((list) => list.map((q) => ({ ...q, tags: q.tags.filter((t) => t.id !== tagId) })));
   }

@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import { BookOpen, Star, Quote, Image as ImageIcon, Bot, Trash2, ArrowLeft, Sparkles, Copy, Check, Loader2, ChevronDown, ChevronUp, AlertCircle, Brain, Lightbulb, X } from "lucide-react";
 import { useAiProvider } from "@/hooks/useAiProvider";
 import { useDialog } from "@/hooks/useDialog";
+import { useToast } from "@/components/ui/Toast";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import Image from "next/image";
@@ -133,6 +134,29 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
   const [editingCurrentPage, setEditingCurrentPage] = useState(false);
   const [currentPageDraft, setCurrentPageDraft] = useState("");
   const { provider } = useAiProvider();
+  const toast = useToast();
+
+  /**
+   * 本の更新。画面は先に変えておき、失敗したら元に戻して知らせる。
+   * これまでは結果を見ておらず、保存できていなくても成功したように見えていた。
+   */
+  async function patchBook(patch: Record<string, unknown>, rollback: () => void) {
+    try {
+      const res = await fetch(`/api/books/${book.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      if (res.ok) return true;
+      const data = await res.json().catch(() => null);
+      rollback();
+      toast.error(data?.message ?? "保存できませんでした。もう一度お試しください。");
+    } catch {
+      rollback();
+      toast.error("保存できませんでした。通信状況を確認してください。");
+    }
+    return false;
+  }
   const postPopupRef = useDialog<HTMLDivElement>(showPostPopup, () => setShowPostPopup(false));
   const router = useRouter();
   const touchStartX = useRef<number | null>(null);
@@ -227,34 +251,25 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
 
   async function saveCurrentPage() {
     const val = currentPageDraft.trim() ? Math.min(parseInt(currentPageDraft), pageCount ?? Infinity) : null;
+    const prev = currentPage;
     setCurrentPage(val);
     setEditingCurrentPage(false);
-    await fetch(`/api/books/${book.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ currentPage: val }),
-    });
+    await patchBook({ currentPage: val }, () => setCurrentPage(prev));
   }
 
   async function savePageCount() {
     const val = pageCountDraft.trim() ? parseInt(pageCountDraft) : null;
+    const prev = pageCount;
     setPageCount(val);
     setEditingPageCount(false);
-    await fetch(`/api/books/${book.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pageCount: val }),
-    });
+    await patchBook({ pageCount: val }, () => setPageCount(prev));
   }
 
   async function handleRatingChange(newRating: number) {
     const next = newRating === rating ? 0 : newRating;
+    const prev = rating;
     setRating(next);
-    await fetch(`/api/books/${book.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rating: next || null }),
-    });
+    await patchBook({ rating: next || null }, () => setRating(prev));
   }
 
   function openMemoEdit() {
@@ -264,26 +279,24 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
 
   async function saveMemo() {
     setMemoSaving(true);
-    await fetch(`/api/books/${book.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ memo: memoDraft.trim() || null }),
-    });
+    const prev = memo;
     setMemo(memoDraft.trim());
     setEditingMemo(false);
+    await patchBook({ memo: memoDraft.trim() || null }, () => {
+      setMemo(prev);
+      setEditingMemo(true);
+    });
     setMemoSaving(false);
   }
 
   async function handleStatusChange(newStatus: BookStatus) {
     if (newStatus === status || updatingStatus) return;
     setUpdatingStatus(true);
+    const prev = status;
     setStatus(newStatus);
-    await fetch(`/api/books/${book.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: newStatus }),
-    });
+    const ok = await patchBook({ status: newStatus }, () => setStatus(prev));
     setUpdatingStatus(false);
+    if (!ok) return;
     if (newStatus === "done" && !postMemo) {
       setPostDraft("");
       setShowPostPopup(true);
@@ -292,13 +305,16 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
 
   async function saveReflection(field: "preMemo" | "postMemo", value: string) {
     setReflectionSaving(true);
-    await fetch(`/api/books/${book.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ [field]: value.trim() || null }),
-    });
+    const prevPre = preMemo;
+    const prevPost = postMemo;
     if (field === "preMemo") { setPreMemo(value.trim()); setEditingPreMemo(false); }
     else { setPostMemo(value.trim()); setEditingPostMemo(false); setShowPostPopup(false); }
+
+    await patchBook({ [field]: value.trim() || null }, () => {
+      // 書いた内容を失わないよう、編集状態に戻す
+      if (field === "preMemo") { setPreMemo(prevPre); setEditingPreMemo(true); }
+      else { setPostMemo(prevPost); setEditingPostMemo(true); }
+    });
     setReflectionSaving(false);
   }
 
@@ -408,6 +424,8 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
                 onClick={() => handleRatingChange(i + 1)}
                 onMouseEnter={() => setHoverRating(i + 1)}
                 onMouseLeave={() => setHoverRating(0)}
+                aria-label={`星${i + 1}つ`}
+                aria-pressed={i < rating}
                 className="p-0.5 transition-transform hover:scale-110"
               >
                 <Star className={cn(
@@ -488,13 +506,10 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
                     <button
                       key={n}
                       onClick={async () => {
+                        const prev = currentPage;
                         const next = Math.min((currentPage ?? 0) + n, pageCount ?? Infinity);
                         setCurrentPage(next);
-                        await fetch(`/api/books/${book.id}`, {
-                          method: "PATCH",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ currentPage: next }),
-                        });
+                        await patchBook({ currentPage: next }, () => setCurrentPage(prev));
                       }}
                       className="flex-1 py-2 text-sm font-medium bg-indigo-50 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 rounded-xl hover:bg-indigo-100 dark:hover:bg-indigo-900 active:scale-95 transition-all"
                     >
