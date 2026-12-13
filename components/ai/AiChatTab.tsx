@@ -153,7 +153,7 @@ export default function AiChatTab({ bookId, initialChat, initialSummary }: { boo
           <button
             onClick={() => setConfirmClear(true)}
             className="flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-600 text-slate-400 dark:text-slate-500 hover:text-red-400 hover:border-red-200 dark:hover:border-red-800 transition-colors flex-shrink-0"
-            title="会話をリセット"
+            aria-label="会話をリセット"
           >
             <Trash2 className="w-4 h-4" />
           </button>

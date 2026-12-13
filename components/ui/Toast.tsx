@@ -4,11 +4,14 @@ import { createContext, useCallback, useContext, useMemo, useState } from "react
 import { AlertCircle, Check, X } from "lucide-react";
 
 type Kind = "error" | "success";
-type Item = { id: number; kind: Kind; message: string };
+type Action = { label: string; onClick: () => void };
+type Item = { id: number; kind: Kind; message: string; action?: Action };
 
 const ToastContext = createContext<{
   error: (message: string) => void;
   success: (message: string) => void;
+  /** 取り消しなど、その場で選べる操作を添えて出す */
+  action: (message: string, action: Action, durationMs?: number) => void;
 } | null>(null);
 
 /**
@@ -25,16 +28,21 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setItems((list) => list.filter((i) => i.id !== id));
   }, []);
 
-  const push = useCallback((kind: Kind, message: string) => {
+  const push = useCallback((kind: Kind, message: string, action?: Action, durationMs?: number) => {
     const id = Date.now() + Math.random();
-    setItems((list) => [...list, { id, kind, message }]);
+    setItems((list) => [...list, { id, kind, message, action }]);
     // 失敗は読む時間が要るので長めに出す
-    setTimeout(() => remove(id), kind === "error" ? 6000 : 2500);
+    const ms = durationMs ?? (kind === "error" ? 6000 : 2500);
+    setTimeout(() => remove(id), ms);
+    return id;
   }, [remove]);
 
   const api = useMemo(() => ({
-    error: (m: string) => push("error", m),
-    success: (m: string) => push("success", m),
+    error: (m: string) => { push("error", m); },
+    success: (m: string) => { push("success", m); },
+    action: (m: string, a: Action, durationMs?: number) => {
+      push("success", m, a, durationMs ?? 6000);
+    },
   }), [push]);
 
   return (
@@ -61,6 +69,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 ? <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-500" aria-hidden />
                 : <Check className="w-4 h-4 flex-shrink-0 mt-0.5 text-emerald-400" aria-hidden />}
               <p className="flex-1 leading-relaxed">{item.message}</p>
+              {item.action && (
+                <button
+                  onClick={() => { item.action!.onClick(); remove(item.id); }}
+                  className="flex-shrink-0 font-medium underline underline-offset-2 hover:no-underline"
+                >
+                  {item.action.label}
+                </button>
+              )}
               <button
                 onClick={() => remove(item.id)}
                 aria-label="通知を閉じる"

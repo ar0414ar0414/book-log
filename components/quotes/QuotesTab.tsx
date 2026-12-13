@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useAiProvider } from "@/hooks/useAiProvider";
 import { useDialog } from "@/hooks/useDialog";
 import { useToast } from "@/components/ui/Toast";
+import { usePendingDelete } from "@/hooks/usePendingDelete";
 
 const SS_KEY = "folio_deleted_quotes";
 function getDeletedIds(): Set<string> {
@@ -70,6 +71,7 @@ export default function QuotesTab({
   const router = useRouter();
   const { provider } = useAiProvider();
   const toast = useToast();
+  const pendingDelete = usePendingDelete();
   const [quoteList, setQuoteList] = useState(() => {
     if (typeof window === "undefined") return initialQuotes;
     const deleted = getDeletedIds();
@@ -225,28 +227,44 @@ export default function QuotesTab({
     router.refresh();
   }
 
-  async function handleDelete(id: string) {
-    // 先に画面から消し、失敗したら戻す
+  function handleDelete(id: string) {
     const removed = quoteList.find((item) => item.id === id);
     const removedAt = quoteList.findIndex((item) => item.id === id);
+    if (!removed) return;
+
+    // 画面からは即座に消すが、実際の削除は少し待つ。
+    // その間は取り消せる
     addDeletedId(id);
     setQuoteList((q) => q.filter((item) => item.id !== id));
-    try {
-      const res = await fetch(`/api/quotes/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("delete failed");
-      router.refresh();
-    } catch {
-      // 消えたように見せたまま終わらせない
+    setConfirmDeleteId(null);
+
+    const restore = () => {
       removeDeletedId(id);
-      if (removed) {
-        setQuoteList((q) => {
-          const next = [...q];
-          next.splice(Math.max(removedAt, 0), 0, removed);
-          return next;
-        });
+      setQuoteList((q) => {
+        if (q.some((item) => item.id === id)) return q;
+        const next = [...q];
+        next.splice(Math.max(removedAt, 0), 0, removed);
+        return next;
+      });
+    };
+
+    pendingDelete.schedule(id, async () => {
+      try {
+        const res = await fetch(`/api/quotes/${id}`, { method: "DELETE" });
+        if (!res.ok) throw new Error("delete failed");
+        router.refresh();
+      } catch {
+        restore();
+        toast.error("引用を削除できませんでした。");
       }
-      toast.error("引用を削除できませんでした。");
-    }
+    });
+
+    toast.action("引用を削除しました", {
+      label: "元に戻す",
+      onClick: () => {
+        if (pendingDelete.cancel(id)) restore();
+      },
+    });
   }
 
   async function createTag(): Promise<TagItem | null> {

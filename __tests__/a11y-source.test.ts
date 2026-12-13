@@ -87,7 +87,8 @@ describe("ボタン", () => {
     for (const f of tsxFiles) {
       const src = read(f);
       for (const b of buttons(src)) {
-        const named = /aria-label|aria-labelledby|title=/.test(b.attrs);
+        // title はタッチ端末で表示されず、読み上げも環境依存なので名前として数えない
+        const named = /aria-label|aria-labelledby/.test(b.attrs);
         if (!named && isIconOnly(b.inner)) offenders.push(`${f}:${b.line}`);
       }
     }

@@ -9,6 +9,7 @@ import { useAiProvider } from "@/hooks/useAiProvider";
 import { useDialog } from "@/hooks/useDialog";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
+import { usePendingDelete } from "@/hooks/usePendingDelete";
 
 interface PhotoItem {
   id: string; url: string; caption: string | null; extractedText: string | null; createdAt: Date;
@@ -29,6 +30,12 @@ function getDeletedIds(): Set<string> {
 function addDeletedId(id: string) {
   try {
     const ids = getDeletedIds(); ids.add(id);
+    sessionStorage.setItem(SS_KEY, JSON.stringify([...ids]));
+  } catch {}
+}
+function removeDeletedId(id: string) {
+  try {
+    const ids = getDeletedIds(); ids.delete(id);
     sessionStorage.setItem(SS_KEY, JSON.stringify([...ids]));
   } catch {}
 }
@@ -55,12 +62,11 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const { provider } = useAiProvider();
   const toast = useToast();
+  const pendingDelete = usePendingDelete();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const deletingRef = useRef(false);
 
   // マウント時にサーバーから最新の写真一覧を取得し、sessionStorage の削除済みIDもクリア
   useEffect(() => {
@@ -197,9 +203,8 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
     }
   }
 
-  // 変更があった場合のみ保存・削除中はスキップ
+  // 変更があった場合のみ保存
   async function saveCaption(photoId: string) {
-    if (deletingRef.current) return;
     const trimmed = captionDraft.trim();
     const current = photoList.find((p) => p.id === photoId)?.caption ?? "";
     if (trimmed === current) return;
@@ -222,28 +227,46 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
     }
   }
 
-  async function handleDelete(id: string) {
-    deletingRef.current = true;
-    setDeleting(true);
-    try {
-      const res = await fetch(`/api/photos/${id}`, { method: "DELETE" });
-      if (!res.ok) {
-        // 消えていないのに閉じてしまうと、消えたように見えてしまう
+  function handleDelete(id: string) {
+    const removed = photoList.find((item) => item.id === id);
+    const removedAt = photoList.findIndex((item) => item.id === id);
+    if (!removed) return;
+
+    // 写真はストレージから消すと戻せないので、すぐには消さず少し待つ。
+    // その間は取り消せる
+    // 削除IDをsessionStorageに記録 → 次回マウント時に initialPhotos からフィルターされる
+    addDeletedId(id);
+    setPhotoList((p) => p.filter((item) => item.id !== id));
+    setSelectedPhoto(null);
+    setConfirmingDelete(false);
+
+    const restore = () => {
+      removeDeletedId(id);
+      setPhotoList((p) => {
+        if (p.some((item) => item.id === id)) return p;
+        const next = [...p];
+        next.splice(Math.max(removedAt, 0), 0, removed);
+        return next;
+      });
+    };
+
+    pendingDelete.schedule(id, async () => {
+      try {
+        const res = await fetch(`/api/photos/${id}`, { method: "DELETE" });
+        if (!res.ok) throw new Error("delete failed");
+        router.refresh();
+      } catch {
+        restore();
         toast.error("写真を削除できませんでした。");
-        return;
       }
-      // 削除IDをsessionStorageに記録 → 次回マウント時に initialPhotos からフィルターされる
-      addDeletedId(id);
-      setPhotoList((p) => p.filter((item) => item.id !== id));
-      setSelectedPhoto(null);
-      setConfirmingDelete(false);
-      router.refresh();
-    } catch {
-      toast.error("写真を削除できませんでした。通信状況を確認してください。");
-    } finally {
-      deletingRef.current = false;
-      setDeleting(false);
-    }
+    });
+
+    toast.action("写真を削除しました", {
+      label: "元に戻す",
+      onClick: () => {
+        if (pendingDelete.cancel(id)) restore();
+      },
+    });
   }
 
   function closeModal() {
@@ -410,10 +433,10 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
                     </button>
                     <button
                       onClick={() => handleDelete(selectedPhoto.id)}
-                      disabled={deleting}
+                     
                       className="px-3 py-1.5 text-xs font-medium text-white bg-red-500 hover:bg-red-600 rounded-lg transition-colors disabled:opacity-60 flex items-center gap-1"
                     >
-                      {deleting ? <Loader2 className="w-3 h-3 animate-spin" /> : "削除する"}
+                      削除する
                     </button>
                   </div>
                 </>
@@ -425,14 +448,14 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
                     <button
                       onClick={() => setConfirmingDelete(true)}
                       className="p-2.5 text-red-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl transition-colors"
-                      title="削除"
+                      aria-label="写真を削除"
                     >
                       <Trash2 className="w-5 h-5" />
                     </button>
                     <button
                       onClick={closeModal}
                       className="p-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors"
-                      title="閉じる"
+                      aria-label="閉じる"
                     >
                       <X className="w-5 h-5" />
                     </button>
