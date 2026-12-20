@@ -5,7 +5,8 @@ import { useToast } from "@/components/ui/Toast";
 import { useDialog } from "@/hooks/useDialog";
 import Link from "next/link";
 import Image from "next/image";
-import { BookOpen, Pencil, Check, X } from "lucide-react";
+import { BookOpen, Pencil, Check, X, Quote, Loader2 } from "lucide-react";
+import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
 
 type ReadingBook = {
   id: string;
@@ -66,6 +67,54 @@ function ReadingBookCard({ book }: { book: ReadingBook }) {
     }
   }
 
+  // 読書中に思いついた一文をその場で残せるようにする。
+  // これまでは「本を開く → 引用タブ → ＋」と辿る必要があった
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [quoteText, setQuoteText] = useState("");
+  const [quotePage, setQuotePage] = useState("");
+  const [quoteSaving, setQuoteSaving] = useState(false);
+  const quoteSheetRef = useDialog<HTMLDivElement>(quoteOpen, () => setQuoteOpen(false));
+
+  function openQuoteSheet(e: React.MouseEvent) {
+    e.preventDefault();
+    setQuoteText("");
+    // いま読んでいるページを初期値にしておく
+    setQuotePage(currentPage > 0 ? String(currentPage) : "");
+    setQuoteOpen(true);
+  }
+
+  async function saveQuote(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const text = quoteText.trim();
+    if (!text || quoteSaving) return;
+
+    setQuoteSaving(true);
+    try {
+      const page = parseInt(quotePage, 10);
+      const res = await fetch("/api/quotes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookId: book.id,
+          text,
+          pageNumber: Number.isFinite(page) && page > 0 ? page : null,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        toast.error(data?.message ?? "引用を保存できませんでした。");
+        return;
+      }
+      // この画面には引用が出ないので、保存できたことを明示する
+      setQuoteOpen(false);
+      toast.success("引用を保存しました");
+    } catch {
+      toast.error("引用を保存できませんでした。通信状況を確認してください。");
+    } finally {
+      setQuoteSaving(false);
+    }
+  }
+
   function openSheet(e: React.MouseEvent) {
     e.preventDefault();
     setDraft("");
@@ -111,16 +160,93 @@ function ReadingBookCard({ book }: { book: ReadingBook }) {
           <span className="text-xs text-slate-400 dark:text-slate-500 tabular-nums">
             p.{currentPage}{book.pageCount ? ` / ${book.pageCount}` : ""}
           </span>
-          <button
-            onClick={openSheet}
-            disabled={saving}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/50 border border-indigo-100 dark:border-indigo-800 rounded-lg active:scale-95 transition-all disabled:opacity-50"
-          >
-            <Pencil className="w-3 h-3" />
-            ページ更新
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={openQuoteSheet}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg active:scale-95 transition-all"
+            >
+              <Quote className="w-3 h-3" />
+              引用を追加
+            </button>
+            <button
+              onClick={openSheet}
+              disabled={saving}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/50 border border-indigo-100 dark:border-indigo-800 rounded-lg active:scale-95 transition-all disabled:opacity-50"
+            >
+              <Pencil className="w-3 h-3" />
+              ページ更新
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* 引用を追加するシート */}
+      {quoteOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+            onClick={() => setQuoteOpen(false)}
+          />
+          <div
+            ref={quoteSheetRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${book.title} に引用を追加`}
+            tabIndex={-1}
+            className="fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-slate-800 rounded-t-2xl shadow-2xl max-w-lg mx-auto outline-none"
+          >
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-slate-200 dark:bg-slate-600" />
+            </div>
+
+            <div className="flex items-start justify-between px-5 pt-2 pb-3">
+              <div className="min-w-0">
+                <p className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[240px]">
+                  {book.title}
+                </p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">引用を追加</p>
+              </div>
+              <button
+                onClick={() => setQuoteOpen(false)}
+                aria-label="閉じる"
+                className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-400 dark:text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={saveQuote} className="px-5 pb-6 space-y-3">
+              <AutoResizeTextarea
+                aria-label="引用する本文"
+                value={quoteText}
+                onChange={(e) => setQuoteText(e.target.value)}
+                rows={4}
+                autoFocus
+                placeholder="心に残った一文を入力..."
+                className="w-full border border-slate-200 dark:border-slate-600 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-400 dark:focus:border-indigo-500 bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              />
+              <input
+                type="number"
+                min={1}
+                max={book.pageCount ?? undefined}
+                aria-label="ページ番号"
+                value={quotePage}
+                onChange={(e) => setQuotePage(e.target.value)}
+                placeholder="ページ番号"
+                className="w-full border border-slate-200 dark:border-slate-600 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-400 dark:focus:border-indigo-500 bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              />
+              <button
+                type="submit"
+                disabled={!quoteText.trim() || quoteSaving}
+                className="w-full flex items-center justify-center gap-2 bg-indigo-600 dark:bg-indigo-500 text-white py-3 rounded-xl font-medium hover:bg-indigo-700 dark:hover:bg-indigo-600 transition-colors disabled:opacity-50"
+              >
+                {quoteSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                {quoteSaving ? "保存中..." : "保存"}
+              </button>
+            </form>
+          </div>
+        </>
+      )}
 
       {/* ボトムシート */}
       {sheetOpen && (
