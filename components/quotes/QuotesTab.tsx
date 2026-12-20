@@ -151,21 +151,31 @@ export default function QuotesTab({
   async function handleEditSave() {
     if (!editingQuote || !editForm.text.trim()) return;
     setEditSaving(true);
+    const target = editingQuote;
+    const before = quoteList.find((q) => q.id === target.id);
+    const patch = {
+      text: editForm.text,
+      pageNumber: editForm.pageNumber ? (Number.isFinite(parseInt(editForm.pageNumber, 10)) ? parseInt(editForm.pageNumber, 10) : null) : null,
+      chapter: editForm.chapter || null,
+      memo: editForm.memo || null,
+    };
+
+    // 先に反映して閉じる。失敗したら元に戻して編集に戻す
+    setQuoteList((list) => list.map((q) => (q.id === target.id ? { ...q, ...patch } : q)));
+    setEditingQuote(null);
+
     try {
-      const res = await fetch(`/api/quotes/${editingQuote.id}`, {
+      const res = await fetch(`/api/quotes/${target.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: editForm.text,
-          pageNumber: editForm.pageNumber ? (Number.isFinite(parseInt(editForm.pageNumber, 10)) ? parseInt(editForm.pageNumber, 10) : null) : null,
-          chapter: editForm.chapter || null,
-          memo: editForm.memo || null,
-        }),
+        body: JSON.stringify(patch),
       });
-      const updated = await res.json();
-      setQuoteList((list) => list.map((q) => q.id === editingQuote.id ? { ...q, ...updated } : q));
-      setEditingQuote(null);
+      if (!res.ok) throw new Error("failed");
       router.refresh();
+    } catch {
+      if (before) setQuoteList((list) => list.map((q) => (q.id === target.id ? before : q)));
+      setEditingQuote(target);
+      toast.error("引用を保存できませんでした。");
     } finally {
       setEditSaving(false);
     }
@@ -216,15 +226,26 @@ export default function QuotesTab({
     } finally { setSaving(false); }
   }
 
+  /** 画面を先に変えて、失敗したら戻す */
+  function setFavorite(id: string, value: boolean) {
+    setQuoteList((q) => q.map((item) => (item.id === id ? { ...item, isFavorite: value } : item)));
+  }
+
   async function toggleFavorite(id: string, current: boolean) {
-    const res = await fetch(`/api/quotes/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isFavorite: !current }),
-    });
-    const updated = await res.json();
-    setQuoteList((q) => q.map((item) => item.id === id ? { ...item, ...updated } : item));
-    router.refresh();
+    // 応答を待ってから変えると、押してから反応するまで間が空く
+    setFavorite(id, !current);
+    try {
+      const res = await fetch(`/api/quotes/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isFavorite: !current }),
+      });
+      if (!res.ok) throw new Error("failed");
+      router.refresh();
+    } catch {
+      setFavorite(id, current);
+      toast.error("お気に入りを変更できませんでした。");
+    }
   }
 
   function handleDelete(id: string) {
@@ -288,33 +309,48 @@ export default function QuotesTab({
   async function addTagToQuote(quoteId: string, tagId: string) {
     const tag = userTags.find((t) => t.id === tagId);
     if (!tag) return;
-    const res = await fetch(`/api/quotes/${quoteId}/tags`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tagId }),
-    });
-    if (!res.ok) {
-      toast.error("タグを付けられませんでした。");
-      return;
-    }
+    // 先に付けて見せ、失敗したら外す
     setQuoteList((list) => list.map((q) =>
       q.id === quoteId && !q.tags.find((t) => t.id === tagId)
         ? { ...q, tags: [...q.tags, tag] }
         : q
     ));
-    router.refresh();
+    try {
+      const res = await fetch(`/api/quotes/${quoteId}/tags`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tagId }),
+      });
+      if (!res.ok) throw new Error("failed");
+      router.refresh();
+    } catch {
+      setQuoteList((list) => list.map((q) =>
+        q.id === quoteId ? { ...q, tags: q.tags.filter((t) => t.id !== tagId) } : q
+      ));
+      toast.error("タグを付けられませんでした。");
+    }
   }
 
   async function removeTagFromQuote(quoteId: string, tagId: string) {
-    const res = await fetch(`/api/quotes/${quoteId}/tags?tagId=${tagId}`, { method: "DELETE" });
-    if (!res.ok) {
-      toast.error("タグを外せませんでした。");
-      return;
-    }
+    const removed = quoteList.find((q) => q.id === quoteId)?.tags.find((t) => t.id === tagId);
+    // 先に外して見せ、失敗したら戻す
     setQuoteList((list) => list.map((q) =>
       q.id === quoteId ? { ...q, tags: q.tags.filter((t) => t.id !== tagId) } : q
     ));
-    router.refresh();
+    try {
+      const res = await fetch(`/api/quotes/${quoteId}/tags?tagId=${tagId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("failed");
+      router.refresh();
+    } catch {
+      if (removed) {
+        setQuoteList((list) => list.map((q) =>
+          q.id === quoteId && !q.tags.some((t) => t.id === tagId)
+            ? { ...q, tags: [...q.tags, removed] }
+            : q
+        ));
+      }
+      toast.error("タグを外せませんでした。");
+    }
   }
 
   async function handleCreateAndAdd(quoteId: string) {

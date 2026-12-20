@@ -210,18 +210,25 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
     if (trimmed === current) return;
 
     setCaptionSaving(true);
+    const next = trimmed || null;
+    // 先に反映する。失敗したら元に戻す
+    setPhotoList((p) => p.map((item) => (item.id === photoId ? { ...item, caption: next } : item)));
+    setSelectedPhoto((p) => (p && p.id === photoId ? { ...p, caption: next } : p));
+
     try {
       const res = await fetch(`/api/photos/${photoId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ caption: trimmed || null }),
+        body: JSON.stringify({ caption: next }),
       });
-      if (!res.ok) return;
-      const updated = await res.json();
-      setPhotoList((p) => p.map((item) => item.id === photoId ? { ...item, caption: updated.caption } : item));
-      setSelectedPhoto((p) => p ? { ...p, caption: updated.caption } : p);
+      if (!res.ok) throw new Error("failed");
       setCaptionSaved(true);
       setTimeout(() => setCaptionSaved(false), 2000);
+    } catch {
+      const prev = current || null;
+      setPhotoList((p) => p.map((item) => (item.id === photoId ? { ...item, caption: prev } : item)));
+      setSelectedPhoto((p) => (p && p.id === photoId ? { ...p, caption: prev } : p));
+      toast.error("キャプションを保存できませんでした。");
     } finally {
       setCaptionSaving(false);
     }
