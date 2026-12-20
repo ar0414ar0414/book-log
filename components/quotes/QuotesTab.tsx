@@ -408,7 +408,8 @@ export default function QuotesTab({
             <AutoResizeTextarea
               value={form.text}
               onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
-              placeholder="引用したいテキストを入力..."
+              aria-label="引用する本文"
+                  placeholder="引用したいテキストを入力..."
               rows={4}
               className={cn(inputCls, "w-full pr-10")}
               autoFocus
@@ -437,20 +438,23 @@ export default function QuotesTab({
               type="number"
               value={form.pageNumber}
               onChange={(e) => setForm((f) => ({ ...f, pageNumber: e.target.value }))}
-              placeholder="ページ番号"
+              aria-label="ページ番号"
+                  placeholder="ページ番号"
               className={inputCls}
             />
             <input
               value={form.chapter}
               onChange={(e) => setForm((f) => ({ ...f, chapter: e.target.value }))}
-              placeholder="章・セクション"
+              aria-label="章・セクション"
+                  placeholder="章・セクション"
               className={inputCls}
             />
           </div>
           <input
             value={form.memo}
             onChange={(e) => setForm((f) => ({ ...f, memo: e.target.value }))}
-            placeholder="メモ（任意）"
+            aria-label="メモ"
+                  placeholder="メモ（任意）"
             className={cn(inputCls, "w-full")}
           />
           <div className="flex gap-2">
@@ -660,7 +664,8 @@ export default function QuotesTab({
                           value={newTagName}
                           onChange={(e) => setNewTagName(e.target.value)}
                           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleCreateAndAdd(q.id))}
-                          placeholder="タグ名..."
+                          aria-label="新しいタグの名前"
+                  placeholder="タグ名..."
                           className="flex-1 min-w-0 text-xs border border-slate-200 dark:border-slate-600 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-400 dark:focus:border-indigo-500 bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                         />
                         <button
@@ -727,6 +732,7 @@ export default function QuotesTab({
 
             <div className="px-5 pb-6 space-y-3">
               <AutoResizeTextarea
+                aria-label="引用する本文"
                 value={editForm.text}
                 onChange={(e) => setEditForm((f) => ({ ...f, text: e.target.value }))}
                 rows={4}
@@ -738,12 +744,14 @@ export default function QuotesTab({
                   type="number"
                   value={editForm.pageNumber}
                   onChange={(e) => setEditForm((f) => ({ ...f, pageNumber: e.target.value }))}
+                  aria-label="ページ番号"
                   placeholder="ページ番号"
                   className={inputCls}
                 />
                 <input
                   value={editForm.chapter}
                   onChange={(e) => setEditForm((f) => ({ ...f, chapter: e.target.value }))}
+                  aria-label="章・セクション"
                   placeholder="章・セクション"
                   className={inputCls}
                 />
@@ -751,7 +759,8 @@ export default function QuotesTab({
               <input
                 value={editForm.memo}
                 onChange={(e) => setEditForm((f) => ({ ...f, memo: e.target.value }))}
-                placeholder="メモ（任意）"
+                aria-label="メモ"
+                  placeholder="メモ（任意）"
                 className={cn(inputCls, "w-full")}
               />
               <div className="flex gap-2 pt-1">

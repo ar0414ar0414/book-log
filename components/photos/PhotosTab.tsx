@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Camera, Upload, Trash2, FileText, Loader2, Image as ImageIcon, MessageSquare, X, AlertCircle, Check, Quote, Maximize2, Minimize2 } from "lucide-react";
+import { Camera, Upload, Trash2, FileText, Loader2, Image as ImageIcon, MessageSquare, X, AlertCircle, Check, Quote, Maximize2, Minimize2, ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
@@ -275,6 +275,38 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
     setConfirmingDelete(false);
   }
 
+  // 一覧での並び順に沿って前後へ移動する
+  const selectedIndex = selectedPhoto ? photoList.findIndex((p) => p.id === selectedPhoto.id) : -1;
+  const hasPrev = selectedIndex > 0;
+  const hasNext = selectedIndex >= 0 && selectedIndex < photoList.length - 1;
+
+  /**
+   * 隣の写真へ移動する。
+   * 開いたまま移動できないと、見比べるたびに閉じ直すことになる。
+   */
+  function goToPhoto(offset: -1 | 1) {
+    if (selectedIndex < 0) return;
+    const next = photoList[selectedIndex + offset];
+    if (!next) return;
+    // 書きかけのキャプションを捨てないよう、移動前に保存する
+    if (selectedPhoto) saveCaption(selectedPhoto.id);
+    setSelectedPhoto(next);
+    setConfirmingDelete(false);
+    // 倍率は写真ごとに持ち越さない
+    setZoomed(false);
+  }
+
+  // 左右キーでも移動できるようにする
+  useEffect(() => {
+    if (!selectedPhoto) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "ArrowLeft") { e.preventDefault(); goToPhoto(-1); }
+      if (e.key === "ArrowRight") { e.preventDefault(); goToPhoto(1); }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  });
+
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
@@ -385,6 +417,31 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
             {zoomed ? "画面に合わせる" : "拡大"}
           </button>
 
+          {/* 前後の移動。拡大中は横スクロールで位置を動かすので出さない */}
+          {!zoomed && photoList.length > 1 && (
+            <>
+              <button
+                className="fixed left-2 top-1/2 -translate-y-1/2 z-10 p-3 text-white/70 hover:text-white bg-black/40 rounded-full disabled:opacity-20"
+                onClick={(e) => { e.stopPropagation(); goToPhoto(-1); }}
+                disabled={!hasPrev}
+                aria-label="前の写真"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+              <button
+                className="fixed right-2 top-1/2 -translate-y-1/2 z-10 p-3 text-white/70 hover:text-white bg-black/40 rounded-full disabled:opacity-20"
+                onClick={(e) => { e.stopPropagation(); goToPhoto(1); }}
+                disabled={!hasNext}
+                aria-label="次の写真"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+              <p className="fixed top-4 left-1/2 -translate-x-1/2 z-10 px-3 py-1 text-xs text-white/80 bg-black/40 rounded-full">
+                {selectedIndex + 1} / {photoList.length}
+              </p>
+            </>
+          )}
+
           {/* 拡大中は画面からはみ出させ、スクロールで見たい場所へ移動できるようにする */}
           <div className={cn("min-h-full flex items-center justify-center", zoomed && "min-w-max")}>
             {/* 署名付き URL は毎回変わり next/image の最適化が効かないため <img> を使う */}
@@ -478,6 +535,30 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
                 className="w-full max-h-64 object-contain bg-black cursor-zoom-in"
                 onClick={() => setFullscreenOpen(true)}
               />
+              {/* 前後の移動。閉じずに見比べられるようにする */}
+              {photoList.length > 1 && (
+                <>
+                  <button
+                    onClick={() => goToPhoto(-1)}
+                    disabled={!hasPrev}
+                    aria-label="前の写真"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 p-2 text-white/80 hover:text-white bg-black/50 rounded-full disabled:opacity-20"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={() => goToPhoto(1)}
+                    disabled={!hasNext}
+                    aria-label="次の写真"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-white/80 hover:text-white bg-black/50 rounded-full disabled:opacity-20"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                  <p className="absolute top-2 left-2 px-2 py-0.5 text-xs text-white/80 bg-black/50 rounded-full">
+                    {selectedIndex + 1} / {photoList.length}
+                  </p>
+                </>
+              )}
               <button
                 onClick={() => setFullscreenOpen(true)}
                 aria-label="写真を拡大する"
@@ -518,6 +599,7 @@ export default function PhotosTab({ bookId, initialPhotos, onOcrToQuote }: { boo
                   onChange={(e) => setCaptionDraft(e.target.value)}
                   onBlur={() => saveCaption(selectedPhoto.id)}
                   rows={2}
+                  aria-label="この写真のメモ"
                   placeholder="この写真のメモを入力..."
                   className="w-full border border-slate-200 dark:border-slate-600 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-indigo-400 dark:focus:border-indigo-500 bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />

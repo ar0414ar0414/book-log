@@ -184,6 +184,37 @@ describe("クリックできる要素", () => {
   });
 });
 
+describe("入力欄", () => {
+  /**
+   * placeholder は名前の代わりにならない。入力すると消えるうえ、
+   * 読み上げられるかどうかが環境によって違う。
+   */
+  it("すべての入力欄に名前がある", () => {
+    const offenders: string[] = [];
+    for (const f of tsxFiles) {
+      // 受け取った props をそのまま渡す共通部品は、名前を付けるのは呼び出し側
+      if (f.includes("components/ui/")) continue;
+      const src = read(f);
+      for (const tag of ["input", "textarea", "select", "AutoResizeTextarea"]) {
+        let i = 0;
+        while ((i = src.indexOf(`<${tag}`, i)) !== -1) {
+          const end = findTagEnd(src, i);
+          if (end === -1) break;
+          const attrs = src.slice(i, end);
+          const line = src.slice(0, i).split("\n").length;
+          i = end;
+          // 操作対象でないものは除く
+          if (/type="(file|hidden|checkbox|radio)"/.test(attrs)) continue;
+          // id があれば label と htmlFor で結びつけている
+          if (/aria-label|aria-labelledby|\bid=/.test(attrs)) continue;
+          offenders.push(`${f}:${line} <${tag}>`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe("画像", () => {
   it("一覧・グリッドの画像は遅延読み込みする", () => {
     // 一覧に並ぶ画像を一度に全部取りに行かせない。

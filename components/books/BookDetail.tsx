@@ -401,6 +401,7 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
                   value={pageCountDraft}
                   onChange={(e) => setPageCountDraft(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") savePageCount(); if (e.key === "Escape") setEditingPageCount(false); }}
+                  aria-label="本の総ページ数"
                   placeholder="ページ数"
                   className="w-24 border border-indigo-300 dark:border-indigo-600 rounded-lg px-2 py-0.5 text-xs focus:outline-none bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100"
                 />
@@ -494,7 +495,8 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
                     value={currentPageDraft}
                     onChange={(e) => setCurrentPageDraft(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") saveCurrentPage(); if (e.key === "Escape") setEditingCurrentPage(false); }}
-                    placeholder="現在のページ"
+                    aria-label="現在のページ"
+                  placeholder="現在のページ"
                     className="flex-1 border border-indigo-300 dark:border-indigo-600 rounded-xl px-3 py-2 text-sm focus:outline-none bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100"
                   />
                   <button onClick={saveCurrentPage} className="px-4 py-2 bg-indigo-600 dark:bg-indigo-500 text-white rounded-xl text-sm font-medium">保存</button>
@@ -538,7 +540,8 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
             onChange={(e) => setMemoDraft(e.target.value)}
             rows={4}
             autoFocus
-            placeholder="感想・メモを自由に..."
+            aria-label="この本のメモ"
+                  placeholder="感想・メモを自由に..."
             className="w-full bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-700 rounded-xl px-3 py-2.5 text-sm text-amber-900 dark:text-amber-200 focus:outline-none focus:border-amber-400 dark:focus:border-amber-600"
           />
           <div className="flex gap-2">
@@ -583,6 +586,7 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
                   onChange={(e) => setPreDraft(e.target.value)}
                   autoFocus
                   rows={4}
+                  aria-label="読む前のふりかえり"
                   placeholder="この本への期待・仮説・疑問..."
                   className="w-full text-sm border border-indigo-200 dark:border-indigo-700 rounded-lg px-2.5 py-2 focus:outline-none focus:border-indigo-400 dark:focus:border-indigo-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 />
@@ -612,7 +616,8 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
                     onChange={(e) => setPostDraft(e.target.value)}
                     autoFocus
                     rows={4}
-                    placeholder="考えが変わったこと・気づき..."
+                    aria-label="読んだ後のふりかえり"
+                  placeholder="考えが変わったこと・気づき..."
                     className="w-full text-sm border border-emerald-200 dark:border-emerald-700 rounded-lg px-2.5 py-2 focus:outline-none focus:border-emerald-400 dark:focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   />
                   <div className="flex gap-1.5">
@@ -714,7 +719,8 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
               onChange={(e) => setPostDraft(e.target.value)}
               autoFocus
               rows={4}
-              placeholder="考えが変わったこと・気づき・印象に残ったこと..."
+              aria-label="読んだ後のふりかえり"
+                  placeholder="考えが変わったこと・気づき・印象に残ったこと..."
               className="w-full border border-slate-200 dark:border-slate-600 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100"
             />
             <div className="flex gap-2">

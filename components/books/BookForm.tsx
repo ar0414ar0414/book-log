@@ -158,7 +158,8 @@ export default function BookForm() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleSearch())}
-                placeholder="タイトル・著者名で検索..."
+                aria-label="タイトル・著者名で検索"
+                  placeholder="タイトル・著者名で検索..."
                 className={cn(inputCls, "mt-0")}
               />
               <button
