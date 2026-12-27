@@ -21,34 +21,6 @@ ${quotesText}
 4. この本から得られる学び`;
 }
 
-export function buildRecommendPrompt(books: Book[]): string {
-  const bookList = books
-    .filter((b) => b.status === "done")
-    .map((b) => `・${b.title}（${b.author}）評価: ${b.rating || "未評価"}/5`)
-    .join("\n");
-
-  return `以下の読了本リストをもとに、次に読むべき本を3冊推薦してください。日本語で回答してください。
-
-読了本:
-${bookList}
-
-各推薦について、タイトル・著者・推薦理由を記載してください。`;
-}
-
-export function buildQuoteAnalysisPrompt(quotes: Quote[]): string {
-  const quotesText = quotes.map((q, i) => `${i + 1}. 「${q.text}」`).join("\n");
-
-  return `以下の引用・ハイライト集を分析して、読者の興味・関心のテーマや傾向を日本語で教えてください。
-
-引用一覧:
-${quotesText}
-
-分析内容:
-1. 共通するテーマ・キーワード
-2. 読者が大切にしている価値観や考え方
-3. 印象的な引用へのコメント`;
-}
-
 export function buildReadingRecordPrompt(
   book: Book,
   quotes: Quote[],
