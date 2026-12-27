@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { db } from "@/lib/db";
 import { books, quotes, photos, aiConversations, tags, quoteTags } from "@/db/schema";
-import { eq, and, inArray, desc, sql } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -10,6 +10,8 @@ import { ArrowLeft, BookOpen, Loader2 } from "lucide-react";
 import { STATUS_LABELS, STATUS_COLORS, cn } from "@/lib/utils";
 import type { BookStatus } from "@/types";
 import BookDetail from "@/components/books/BookDetail";
+import { cookies } from "next/headers";
+import { DEFAULT_SORT, SORT_COOKIE, isSortKey, neighborQuery } from "@/lib/book-sort";
 import { withSignedUrls } from "@/lib/supabase/photo-urls";
 
 type BookRow = {
@@ -28,35 +30,27 @@ async function BookDetailData({ bookId, userId, book }: { bookId: string; userId
 
   const supabase = await createClient();
 
-  // 本棚と同じ並び（updated_at DESC, id DESC）における前後の1件だけを引く。
-  // 以前は全件取得して findIndex していたため、冊数に比例して重くなっていた。
-  //
-  // カーソルは JS の Date を渡さずサブクエリで DB 側の値と直接比較する。
-  // timestamp はマイクロ秒精度だが Date はミリ秒までしか持てないため、
-  // 値を往復させると丸めで自分自身が「前の本」として引っかかる。
-  const cursor = sql`(SELECT b2.updated_at, b2.id FROM books b2 WHERE b2.id = ${bookId})`;
+  // 本棚と同じ並びでの前後1件だけを引く。
+  // 並び順は本棚と Cookie で共有しているので、一覧で見た順に進める。
+  // 以前は更新日順で固定しており、一覧の並び（既定は追加日順）と
+  // 食い違って別の本に飛んでいた。
+  const savedSort = (await cookies()).get(SORT_COOKIE)?.value;
+  const sortKey = isSortKey(savedSort) ? savedSort : DEFAULT_SORT;
+  const prevQ = neighborQuery(sortKey, bookId, "prev");
+  const nextQ = neighborQuery(sortKey, bookId, "next");
+
   const [prevRow, nextRow, [bookQuotes, bookPhotos, chatHistory, userTags]] = await Promise.all([
     db
       .select({ id: books.id })
       .from(books)
-      .where(
-        and(
-          eq(books.userId, userId),
-          sql`(${books.updatedAt}, ${books.id}) > ${cursor}`
-        )
-      )
-      .orderBy(books.updatedAt, books.id)
+      .where(and(eq(books.userId, userId), prevQ.where))
+      .orderBy(...prevQ.orderBy)
       .limit(1),
     db
       .select({ id: books.id })
       .from(books)
-      .where(
-        and(
-          eq(books.userId, userId),
-          sql`(${books.updatedAt}, ${books.id}) < ${cursor}`
-        )
-      )
-      .orderBy(desc(books.updatedAt), desc(books.id))
+      .where(and(eq(books.userId, userId), nextQ.where))
+      .orderBy(...nextQ.orderBy)
       .limit(1),
     Promise.all([
       db.select().from(quotes).where(and(eq(quotes.bookId, bookId), eq(quotes.userId, userId))).orderBy(quotes.createdAt),

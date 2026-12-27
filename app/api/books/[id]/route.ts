@@ -27,6 +27,23 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (Object.keys(patch).length === 0)
     return NextResponse.json({ error: "No valid fields" }, { status: 400 });
 
+  // ステータスを進めたときに日付が空なら、その日を入れておく。
+  // これが無いと統計が updatedAt に頼ることになり、メモを直しただけで
+  // 「読み終えた月」が動いてしまう。
+  // 明示的に日付が送られてきた場合はそちらを優先する。
+  if (patch.status === "reading" || patch.status === "done") {
+    const [current] = await db
+      .select({ startedAt: books.startedAt, finishedAt: books.finishedAt })
+      .from(books)
+      .where(and(eq(books.id, id), eq(books.userId, user.id)));
+
+    const now = new Date();
+    if (patch.startedAt === undefined && !current?.startedAt) patch.startedAt = now;
+    if (patch.status === "done" && patch.finishedAt === undefined && !current?.finishedAt) {
+      patch.finishedAt = now;
+    }
+  }
+
   const [book] = await db.update(books)
     .set({ ...patch, updatedAt: new Date() })
     .where(and(eq(books.id, id), eq(books.userId, user.id)))

@@ -26,7 +26,7 @@ afterEach(cleanup);
 
 async function search(term: string) {
   const user = userEvent.setup();
-  render(<BooksShelf books={books} initialViewMode="list" />);
+  render(<BooksShelf books={books} initialViewMode="list" initialSortKey="createdAt_desc" />);
   await user.click(screen.getByRole("button", { name: "本棚を検索" }));
   await user.type(screen.getByRole("textbox", { name: "タイトル・著者で検索" }), term);
   return user;

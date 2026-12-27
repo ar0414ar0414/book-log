@@ -10,16 +10,8 @@ import { cn, STATUS_LABELS, STATUS_COLORS } from "@/lib/utils";
 import type { BookListItem, BookStatus } from "@/types";
 import { viewModeCookie, type ViewMode } from "@/lib/view-mode";
 import { normalizeForSearch, matchesNormalized } from "@/lib/search";
+import { DEFAULT_SORT, SORT_OPTIONS, sortCookie, type SortKey } from "@/lib/book-sort";
 
-type SortKey = "createdAt_desc" | "createdAt_asc" | "title_asc" | "rating_desc" | "finishedAt_desc";
-
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "createdAt_desc", label: "追加日（新しい順）" },
-  { value: "createdAt_asc", label: "追加日（古い順）" },
-  { value: "title_asc", label: "タイトル（五十音）" },
-  { value: "rating_desc", label: "評価（高い順）" },
-  { value: "finishedAt_desc", label: "読了日（新しい順）" },
-];
 
 export function sortBooks(books: BookListItem[], key: SortKey): BookListItem[] {
   return [...books].sort((a, b) => {
@@ -45,14 +37,18 @@ export default function BooksShelf({
   books,
   statusFilter,
   initialViewMode,
+  initialSortKey,
 }: {
   books: BookListItem[];
   statusFilter?: string;
   initialViewMode: ViewMode;
+  initialSortKey: SortKey;
 }) {
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [sortKey, setSortKey] = useState<SortKey>("createdAt_desc");
+  // 並び順はサーバーと共有する。書籍詳細の前後移動が
+  // 一覧と同じ順序で動くようにするため
+  const [sortKey, setSortKey] = useState<SortKey>(initialSortKey);
   const [sortOpen, setSortOpen] = useState(false);
   // 初期値はサーバーが Cookie から読んで渡してくれるので、マウント後に
   // 読み直して切り替える必要がない（＝表示のチラつきが出ない）
@@ -156,7 +152,7 @@ export default function BooksShelf({
                   "w-9 h-9 flex items-center justify-center rounded-full border transition-colors shadow-sm",
                   sortOpen
                     ? "bg-indigo-600 dark:bg-indigo-500 border-indigo-600 dark:border-indigo-500 text-white"
-                    : sortKey !== "createdAt_desc"
+                    : sortKey !== DEFAULT_SORT
                       ? "bg-indigo-50 dark:bg-indigo-900/50 border-indigo-300 dark:border-indigo-600 text-indigo-600 dark:text-indigo-400"
                       : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-indigo-300 dark:hover:border-indigo-600 hover:text-indigo-500 dark:hover:text-indigo-400"
                 )}
@@ -169,7 +165,7 @@ export default function BooksShelf({
                   {SORT_OPTIONS.map((opt) => (
                     <button
                       key={opt.value}
-                      onClick={() => { setSortKey(opt.value); setSortOpen(false); }}
+                      onClick={() => { setSortKey(opt.value); document.cookie = sortCookie(opt.value); setSortOpen(false); }}
                       className={cn(
                         "w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-left",
                         opt.value === sortKey

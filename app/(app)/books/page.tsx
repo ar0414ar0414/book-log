@@ -2,12 +2,13 @@ import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { db } from "@/lib/db";
 import { books, bookListColumns } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { STATUS_LABELS, cn } from "@/lib/utils";
 import BooksShelf from "@/components/books/BooksShelf";
 import { VIEW_MODE_COOKIE, isViewMode } from "@/lib/view-mode";
+import { DEFAULT_SORT, SORT_COOKIE, isSortKey, orderByFor } from "@/lib/book-sort";
 
 export default async function BooksPage({
   searchParams,
@@ -17,8 +18,11 @@ export default async function BooksPage({
   const { status } = await searchParams;
   // 表示モードは localStorage ではなく Cookie に持つ。サーバー側で読めるので
   // グリッドで描いてからリストに切り替わるチラつきが起きない。
-  const savedViewMode = (await cookies()).get(VIEW_MODE_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const savedViewMode = cookieStore.get(VIEW_MODE_COOKIE)?.value;
   const viewMode = isViewMode(savedViewMode) ? savedViewMode : "grid";
+  const savedSort = cookieStore.get(SORT_COOKIE)?.value;
+  const sortKey = isSortKey(savedSort) ? savedSort : DEFAULT_SORT;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -28,7 +32,7 @@ export default async function BooksPage({
     .select(bookListColumns)
     .from(books)
     .where(eq(books.userId, user.id))
-    .orderBy(desc(books.updatedAt), desc(books.id));
+    .orderBy(...orderByFor(sortKey));
 
   return (
     <div className="space-y-4">
@@ -70,6 +74,7 @@ export default async function BooksPage({
         books={allBooks as import("@/types").BookListItem[]}
         statusFilter={status}
         initialViewMode={viewMode}
+        initialSortKey={sortKey}
       />
     </div>
   );
