@@ -6,7 +6,10 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // offline.html は Service Worker がオフライン時に出す静的ページなので、
-  // 認証リダイレクトの対象から外す（/login に飛ぶとキャッシュできない）
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icons|manifest.json|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // 認証リダイレクトの対象から外すもの:
+  //  - offline.html … Service Worker がオフライン時に出す静的ページ
+  //    （/login に飛ぶとキャッシュできない）
+  //  - fonts … 自前ホストした書体。ログイン画面でも使うため
+  //    認証の有無にかかわらず配信する必要がある
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icons|fonts|manifest.json|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2)$).*)"],
 };

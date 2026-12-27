@@ -1,4 +1,10 @@
 @import "tailwindcss";
+
+/* 自前ホストした Noto Sans JP を既定の書体にする（定義は app/fonts.css） */
+@theme {
+  --font-sans: "Noto Sans JP", ui-sans-serif, system-ui, "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+}
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:where(.dark, .dark *));
