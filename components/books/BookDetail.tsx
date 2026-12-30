@@ -133,6 +133,17 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
   const [genre, setGenre] = useState<string | null>(book.genre ?? null);
   const [editingGenre, setEditingGenre] = useState(false);
   const [genreDraft, setGenreDraft] = useState("");
+  const [title, setTitle] = useState(book.title);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
+  const [author, setAuthor] = useState<string | null>(book.author ?? null);
+  const [editingAuthor, setEditingAuthor] = useState(false);
+  const [authorDraft, setAuthorDraft] = useState("");
+  const [coverUrl, setCoverUrl] = useState<string | null>(book.coverUrl ?? null);
+  const [coverPickerOpen, setCoverPickerOpen] = useState(false);
+  const [coverCandidates, setCoverCandidates] = useState<string[]>([]);
+  const [coverSearching, setCoverSearching] = useState(false);
+  const coverDialogRef = useDialog<HTMLDivElement>(coverPickerOpen, () => setCoverPickerOpen(false));
   const [currentPage, setCurrentPage] = useState<number | null>(book.currentPage ?? null);
   const [editingCurrentPage, setEditingCurrentPage] = useState(false);
   const [currentPageDraft, setCurrentPageDraft] = useState("");
@@ -268,6 +279,53 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
     await patchBook({ pageCount: val }, () => setPageCount(prev));
   }
 
+  async function saveTitle() {
+    const val = titleDraft.trim();
+    // タイトルは必須。空のまま Enter を押しても閉じず、入力を促す
+    if (!val) return;
+    const prev = title;
+    setTitle(val);
+    setEditingTitle(false);
+    await patchBook({ title: val }, () => { setTitle(prev); setEditingTitle(true); });
+  }
+
+  async function saveAuthor() {
+    const val = authorDraft.trim() || null;
+    const prev = author;
+    setAuthor(val);
+    setEditingAuthor(false);
+    await patchBook({ author: val }, () => setAuthor(prev));
+  }
+
+  /**
+   * 表紙は URL を手で入れさせない。next.config.ts が books.google.com しか
+   * 許可しておらず、他所の URL を入れると next/image が表示に失敗するため、
+   * Google Books の検索結果から選ばせる。
+   */
+  async function openCoverPicker() {
+    setCoverPickerOpen(true);
+    setCoverSearching(true);
+    setCoverCandidates([]);
+    try {
+      const q = [title, author].filter(Boolean).join(" ");
+      const res = await fetch(`/api/books/search?q=${encodeURIComponent(q)}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const data: { coverUrl: string }[] = await res.json();
+      setCoverCandidates([...new Set(data.map((d) => d.coverUrl).filter(Boolean))]);
+    } catch {
+      toast.error("表紙を探せませんでした。通信状況を確認してください。");
+    } finally {
+      setCoverSearching(false);
+    }
+  }
+
+  async function chooseCover(url: string | null) {
+    const prev = coverUrl;
+    setCoverUrl(url);
+    setCoverPickerOpen(false);
+    await patchBook({ coverUrl: url }, () => setCoverUrl(prev));
+  }
+
   async function saveGenre() {
     const val = genreDraft.trim() || null;
     const prev = genre;
@@ -391,17 +449,64 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
         onTouchMove={handleCardTouchMove}
         onTouchEnd={handleCardTouchEnd}
       >
-        {book.coverUrl ? (
-          <Image src={book.coverUrl} alt={book.title} width={80} height={112} className="w-20 h-28 object-cover rounded-lg shadow flex-shrink-0" />
-        ) : (
-          <div className="w-20 h-28 bg-indigo-50 dark:bg-indigo-950 rounded-lg flex items-center justify-center flex-shrink-0">
-            <BookOpen className="w-8 h-8 text-indigo-200 dark:text-indigo-700" />
-          </div>
-        )}
+        <button
+          onClick={openCoverPicker}
+          aria-label={coverUrl ? "表紙を変更" : "表紙を設定"}
+          className="flex-shrink-0 rounded-lg"
+        >
+          {coverUrl ? (
+            <Image src={coverUrl} alt={title} width={80} height={112} className="w-20 h-28 object-cover rounded-lg shadow" />
+          ) : (
+            <div className="w-20 h-28 bg-indigo-50 dark:bg-indigo-950 rounded-lg flex flex-col items-center justify-center gap-1">
+              <BookOpen className="w-7 h-7 text-indigo-200 dark:text-indigo-700" />
+              <span className="text-[10px] text-indigo-400 dark:text-indigo-500">表紙を設定</span>
+            </div>
+          )}
+        </button>
         <div className="flex-1 min-w-0 space-y-2">
           <div>
-            <p className="font-semibold text-slate-900 dark:text-slate-100 text-base leading-tight">{book.title}</p>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{book.author ?? "著者不明"}</p>
+            {editingTitle ? (
+              <input
+                type="text"
+                autoFocus
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") saveTitle(); if (e.key === "Escape") setEditingTitle(false); }}
+                // 空のまま外をタップしたら編集欄に閉じ込めず、元の題に戻す
+                onBlur={() => (titleDraft.trim() ? saveTitle() : setEditingTitle(false))}
+                aria-label="タイトル"
+                className="w-full border border-indigo-300 dark:border-indigo-600 rounded-lg px-2 py-0.5 font-semibold text-base bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none"
+              />
+            ) : (
+              <button
+                onClick={() => { setTitleDraft(title); setEditingTitle(true); }}
+                aria-label={`タイトル ${title} を変更`}
+                className="font-semibold text-slate-900 dark:text-slate-100 text-base leading-tight text-left hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+              >
+                {title}
+              </button>
+            )}
+            {editingAuthor ? (
+              <input
+                type="text"
+                autoFocus
+                value={authorDraft}
+                onChange={(e) => setAuthorDraft(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") saveAuthor(); if (e.key === "Escape") setEditingAuthor(false); }}
+                onBlur={saveAuthor}
+                aria-label="著者"
+                placeholder="著者"
+                className="mt-0.5 w-full border border-indigo-300 dark:border-indigo-600 rounded-lg px-2 py-0.5 text-sm bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none"
+              />
+            ) : (
+              <button
+                onClick={() => { setAuthorDraft(author ?? ""); setEditingAuthor(true); }}
+                aria-label={author ? `著者 ${author} を変更` : "著者を追加"}
+                className="block text-sm text-slate-500 dark:text-slate-400 text-left hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+              >
+                {author ?? "著者不明"}
+              </button>
+            )}
             {book.publisher && <p className="text-xs text-slate-400 dark:text-slate-500">{book.publisher}{book.publishedDate && ` · ${book.publishedDate}`}</p>}
             {editingPageCount ? (
               <div className="flex items-center gap-1 mt-0.5">
@@ -678,6 +783,63 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
 
       {/* 削除確認。本を消すと引用・写真・AIの会話も一緒に消えるため、
           何が失われるかを具体的に出す */}
+      {coverPickerOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-4">
+          <div
+            ref={coverDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="表紙を選ぶ"
+            tabIndex={-1}
+            className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-sm p-5 space-y-4 outline-none"
+          >
+            <h2 className="font-bold text-slate-900 dark:text-slate-100">表紙を選ぶ</h2>
+
+            {coverSearching ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">「{title}」で検索しています…</p>
+            ) : coverCandidates.length > 0 ? (
+              <ul className="flex gap-3 overflow-x-auto pb-1">
+                {coverCandidates.map((url) => (
+                  <li key={url}>
+                    <button
+                      onClick={() => chooseCover(url)}
+                      aria-label="この表紙にする"
+                      className={cn(
+                        "rounded-lg overflow-hidden border-2 transition-colors",
+                        url === coverUrl ? "border-indigo-500" : "border-transparent hover:border-indigo-300"
+                      )}
+                    >
+                      <Image src={url} alt="" width={80} height={112} className="w-20 h-28 object-cover" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">
+                表紙が見つかりませんでした。タイトルや著者を直すと見つかることがあります。
+              </p>
+            )}
+
+            <div className="flex gap-2">
+              {coverUrl && (
+                <button
+                  onClick={() => chooseCover(null)}
+                  className="flex-1 py-2.5 rounded-xl text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors"
+                >
+                  表紙を外す
+                </button>
+              )}
+              <button
+                onClick={() => setCoverPickerOpen(false)}
+                className="flex-1 py-2.5 rounded-xl text-sm bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
+              >
+                閉じる
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {confirmDelete && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-4">
           <div
@@ -690,7 +852,7 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
           >
             <div className="space-y-2">
               <h2 className="font-bold text-slate-900 dark:text-slate-100">
-                「{book.title}」を削除しますか？
+                「{title}」を削除しますか？
               </h2>
               {deletedCounts.length > 0 ? (
                 <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
