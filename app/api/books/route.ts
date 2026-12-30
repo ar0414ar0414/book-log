@@ -7,6 +7,7 @@ import { randomUUID } from "crypto";
 import { bookCreateSchema, parseJsonBody } from "@/lib/validation";
 import { ensureUserRow } from "@/lib/ensure-user";
 import { isbnForStorage } from "@/lib/isbn";
+import { fetchNdlByIsbn } from "@/lib/ndl/search";
 
 export async function GET() {
   const supabase = await createClient();
@@ -39,6 +40,19 @@ export async function POST(request: Request) {
     if (existing) return duplicateResponse(user.id, isbn);
   }
 
+  // Google Books はジャンルが英語か空のことが多い。空のときだけ
+  // 国立国会図書館サーチで日本語の件名を補う（キー不要・無料）。
+  // 失敗しても登録は続ける。
+  let genre = body.genre || null;
+  let pageCount = body.pageCount ?? null;
+  if (isbn && (!genre || !pageCount)) {
+    const ndl = await fetchNdlByIsbn(isbn);
+    if (ndl) {
+      genre = genre || ndl.subject;
+      pageCount = pageCount ?? ndl.pageCount;
+    }
+  }
+
   const id = randomUUID();
 
   let book;
@@ -52,12 +66,12 @@ export async function POST(request: Request) {
       coverUrl: body.coverUrl || null,
       publisher: body.publisher || null,
       publishedDate: body.publishedDate || null,
-      genre: body.genre || null,
+      genre,
       description: body.description || null,
       status: body.status,
       rating: body.rating || null,
       memo: body.memo || null,
-      pageCount: body.pageCount ?? null,
+      pageCount,
       startedAt: body.startedAt ? new Date(body.startedAt) : null,
       finishedAt: body.finishedAt ? new Date(body.finishedAt) : null,
     }).returning();

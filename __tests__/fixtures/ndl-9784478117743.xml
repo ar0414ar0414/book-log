@@ -1,0 +1,95 @@
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:openSearch="http://a9.com/-/spec/opensearchrss/1.0/" xmlns:dcndl="http://ndl.go.jp/dcndl/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" version="2.0">
+  <channel>
+    <title>9784478117743 - 国立国会図書館サーチ OpenSearch</title>
+    <link>https://ios-v2-prod-eks-alb.ndlsearch.ndl.go.jp/api/opensearch?isbn=9784478117743</link>
+    <description>Search results for isbn=9784478117743</description>
+    <language>ja</language>
+    <openSearch:totalResults>2</openSearch:totalResults>
+    <openSearch:startIndex>1</openSearch:startIndex>
+    <openSearch:itemsPerPage>200</openSearch:itemsPerPage>
+    <item>
+      <title>とにかく仕組み化 : 人の上に立ち続けるための思考法</title>
+      <link>https://ndlsearch.ndl.go.jp/books/R100000002-I032826235</link>
+      <description><![CDATA[<p>ダイヤモンド社,2023,978-4-478-11774-3<p><ul><li>タイトル：とにかく仕組み化 : 人の上に立ち続けるための思考法</li><li>タイトル（読み）：トニカク シクミカ</li><li>責任表示：安藤広大 著</li><li>NDC(10)：336.3</li></ul>]]></description>
+      <author>安藤, 広大, 1979-,安藤広大 著</author>
+      <category>図書</category>
+      <category>紙</category>
+      <guid isPermaLink="true">https://ndlsearch.ndl.go.jp/books/R100000002-I032826235</guid>
+      <pubDate>Tue, 27 Jun 2023 20:49:58 +0900</pubDate>
+      <dc:title>とにかく仕組み化 : 人の上に立ち続けるための思考法</dc:title>
+      <dcndl:titleTranscription>トニカク シクミカ</dcndl:titleTranscription>
+      <dc:creator>安藤, 広大, 1979-</dc:creator>
+      <dcndl:creatorTranscription>アンドウ, コウダイ, 1979-</dcndl:creatorTranscription>
+      <dc:publisher>ダイヤモンド社</dc:publisher>
+      <dcndl:publicationPlace>JP</dcndl:publicationPlace>
+      <dc:date xsi:type="dcterms:W3CDTF">2023</dc:date>
+      <dcterms:issued>2023.5</dcterms:issued>
+      <dcndl:price>1600円</dcndl:price>
+      <dc:extent>319p</dc:extent>
+      <dc:identifier xsi:type="dcndl:ISBN">978-4-478-11774-3</dc:identifier>
+      <dc:identifier xsi:type="dcndl:NDLBibID">032826235</dc:identifier>
+      <dc:identifier xsi:type="dcndl:JPNO">23850146</dc:identifier>
+      <dc:identifier xsi:type="dcndl:TOHANMARCNO">34478138</dc:identifier>
+      <dc:subject>経営組織</dc:subject>
+      <dc:subject xsi:type="dcndl:NDLC">DH226</dc:subject>
+      <dc:subject xsi:type="dcndl:NDC10">336.3</dc:subject>
+      <dc:description>出版</dc:description>
+      <rdfs:seeAlso rdf:resource="https://www.library.city.sapporo.jp/licsxp-opac/WOpacMsgNewListToTifTilDetailAction.do?tilcod=1008001772514"/>
+      <rdfs:seeAlso rdf:resource="https://www.library.pref.miyagi.jp/winj/opac/switch-detail-iccap.do?bibid=1102470224"/>
+      <rdfs:seeAlso rdf:resource="https://www.apl.pref.akita.jp/licsxp-opac/WOpacMsgNewListToTifTilDetailAction.do?tilcod=1009921022217"/>
+      <rdfs:seeAlso rdf:resource="https://www.lib.pref.ibaraki.jp/licsxp-opac/WOpacMsgNewListToTifTilDetailAction.do?tilcod=1003000793686"/>
+      <rdfs:seeAlso rdf:resource="https://www.lib.city.saitama.jp/bookdetail?num=3296101&amp;ctg=1"/>
+      <rdfs:seeAlso rdf:resource="https://www.library.city.chiba.jp/licsxp-opac/WOpacTifSchCmpdDispAction.do"/>
+      <rdfs:seeAlso rdf:resource="https://opac.lib.city.yokohama.lg.jp/winj/opac/switch-detail-iccap.do?bibid=1122058569"/>
+      <rdfs:seeAlso rdf:resource="https://www.library.city.kawasaki.jp/bookdetail?num=3701904&amp;ctg=1"/>
+      <rdfs:seeAlso rdf:resource="https://www.lib.sagamihara.kanagawa.jp/TOSHOW/asp/WwShousaiKen.aspx?FCode=2714823"/>
+      <rdfs:seeAlso rdf:resource="https://opac.pref-lib.niigata.niigata.jp/winj/opac/switch-detail-iccap.do?bibid=1120552308"/>
+      <rdfs:seeAlso rdf:resource="https://lib2.lib.pref.toyama.jp/opac/WOpacMsgNewListToTifTilDetailAction.do?tilcod=1000001015085"/>
+      <rdfs:seeAlso rdf:resource="https://www.library.pref.ishikawa.lg.jp/wo/opc_srh/srh_detail/1000001595028/"/>
+      <rdfs:seeAlso rdf:resource="https://www.library-archives.pref.fukui.lg.jp/wo/opc_srh/srh_detail/1000285113/"/>
+      <rdfs:seeAlso rdf:resource="https://www.toshokan.city.shizuoka.jp/licsxp-opac/WOpacMsgNewListToTifTilDetailAction.do?tilcod=1001103930718"/>
+      <rdfs:seeAlso rdf:resource="https://www.library.city.nagoya.jp/licsxp-opac/WOpacMsgNewListToTifTilDetailAction.do?tilcod=1002310016706"/>
+      <rdfs:seeAlso rdf:resource="https://www.shiga-pref-library.jp/wo/opc_srh/srh_detail/4926753/"/>
+      <rdfs:seeAlso rdf:resource="https://www.library.pref.osaka.jp/bib/?B14290669"/>
+      <rdfs:seeAlso rdf:resource="https://www.oml.city.osaka.lg.jp/licsxp-opac/WOpacMsgNewListToTifTilDetailAction.do?tilcod=1000015372333"/>
+      <rdfs:seeAlso rdf:resource="https://www.lib-sakai.jp/licsxp-opac/WOpacMsgNewListToTifTilDetailAction.do?tilcod=1007001304606"/>
+      <rdfs:seeAlso rdf:resource="http://www.library.pref.tottori.jp/winj/opac/switch-detail-iccap.do?bibid=1120547005"/>
+      <rdfs:seeAlso rdf:resource="https://opac.libnet.pref.okayama.jp/licsxp-opac/WOpacMsgNewListToTifTilDetailAction.do?tilcod=1009812678121"/>
+      <rdfs:seeAlso rdf:resource="http://www.library.city.hiroshima.jp/winj/opac/switch-detail-iccap.do?bibid=1110672612"/>
+      <rdfs:seeAlso rdf:resource="https://library.pref.yamaguchi.lg.jp//wo/opc_srh/srh_detail/1001984320/"/>
+      <rdfs:seeAlso rdf:resource="https://opac.library.kochi.jp/winj/opac/switch-detail-iccap.do?bibid=1120717369"/>
+      <rdfs:seeAlso rdf:resource="http://www.lib.pref.fukuoka.jp/winj/opac/switch-detail-iccap.do?bibid=1111869366"/>
+      <rdfs:seeAlso rdf:resource="https://opac.miraionlibrary.jp/licsxp-opac/WOpacMsgNewListToTifTilDetailAction.do?tilcod=1000003122388"/>
+      <rdfs:seeAlso rdf:resource="https://www.lib.pref.miyazaki.lg.jp/winj/opac/switch-detail-iccap.do?bibid=1102555345"/>
+      <rdfs:seeAlso rdf:resource="https://www2.library.pref.kagoshima.jp/kento/opac/switch-detail-iccap.do?bibid=1140128118"/>
+      <rdfs:seeAlso rdf:resource="https://ndlsearch.ndl.go.jp/books/R100000002-I032826235"/>
+      <rdfs:seeAlso rdf:resource="https://library.sapie.or.jp/cgi-bin/CN1MN1?S00101=J00DTL04&amp;S00222=4571599"/>
+      <rdfs:seeAlso rdf:resource="https://library.sapie.or.jp/cgi-bin/CN1MN1?S00101=J00DTL04&amp;S00222=4580410"/>
+      <rdfs:seeAlso rdf:resource="https://library.sapie.or.jp/cgi-bin/CN1MN1?S00101=J00DTL04&amp;S00222=4859728"/>
+      <rdfs:seeAlso rdf:resource="https://cir.nii.ac.jp/crid/1970867909851742474"/>
+      <rdfs:seeAlso rdf:resource="https://www.books.or.jp/book-details/47811774000000000000"/>
+      <rdfs:seeAlso rdf:resource="https://www.books.or.jp/book-details/90357800000000267805"/>
+      <rdfs:seeAlso rdf:resource="https://www.books.or.jp/book-details/9784478117743"/>
+      <dc:description> 2023</dc:description>
+    </item>
+    <item>
+      <title>とにかく仕組み化 : 人の上に立ち続けるための思考法</title>
+      <link>https://ndlsearch.ndl.go.jp/books/R100000039-I14596081</link>
+      <description><![CDATA[<p>ダイヤモンド社,2023-05-30,<p><ul><li>タイトル：とにかく仕組み化 : 人の上に立ち続けるための思考法</li><li>責任表示：安藤広大</li><li>NDC(10)：336.3</li></ul>]]></description>
+      <author>安藤広大</author>
+      <category>電子書籍・電子雑誌</category>
+      <category>デジタル</category>
+      <guid isPermaLink="true">https://ndlsearch.ndl.go.jp/books/R100000039-I14596081</guid>
+      <pubDate>Fri, 13 Mar 2026 00:25:41 +0900</pubDate>
+      <dc:title>とにかく仕組み化 : 人の上に立ち続けるための思考法</dc:title>
+      <dcndl:edition>電子版</dcndl:edition>
+      <dc:publisher>ダイヤモンド社</dc:publisher>
+      <dc:date xsi:type="dcterms:W3CDTF">2023-05-30</dc:date>
+      <dcterms:issued>2023-05-30</dcterms:issued>
+      <dc:identifier xsi:type="dcndl:NDLJP">info:ndljp/pid/14596081</dc:identifier>
+      <dc:subject xsi:type="dcndl:NDC10">336.3</dc:subject>
+      <rdfs:seeAlso rdf:resource="https://dl.ndl.go.jp/pid/14596081"/>
+      <dc:description> 2023-05-30</dc:description>
+    </item>
+  </channel>
+</rss>
