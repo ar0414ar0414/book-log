@@ -136,6 +136,16 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
+  // 同梱した書体。ファイル名にハッシュが入っていて中身が変わらないので
+  // 長期間キャッシュしてよい。
+  // （next/font/google を使っていた頃は /_next/static/media/ に置かれ
+  //   下の分岐で拾えていたが、自前ホストで /fonts/ へ移ったため
+  //   明示的に扱う必要がある。これが無いとオフラインで書体が落ちる）
+  if (url.pathname.startsWith("/fonts/") || request.destination === "font") {
+    e.respondWith(cacheFirst(request, STATIC).catch(() => fetch(request)));
+    return;
+  }
+
   // /_next/static はコンテンツハッシュ付きで不変
   if (url.pathname.startsWith("/_next/static/")) {
     e.respondWith(cacheFirst(request, STATIC).catch(() => fetch(request)));

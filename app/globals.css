@@ -1,6 +1,17 @@
 @import "tailwindcss";
 
-/* 自前ホストした Noto Sans JP を既定の書体にする（定義は app/fonts.css） */
+/* 自前ホストした Noto Sans JP を既定の書体にする（定義は app/fonts.css）
+ *
+ * 読み込んでいるのは 400 / 500 / 700 の 3 つ。
+ * font-semibold（600）も 38 箇所で使っているが 600 は読み込んでおらず、
+ * CSS の重み選択により 700 が使われる＝ font-bold と同じ太さで描画される。
+ *
+ * 600 を足してもフォントファイルは増えない（3 ウェイトが同じ可変フォントを
+ * 共有しているため）が、@font-face が 124 個増えて CSS が gzip 後で
+ * +29KB になる。毎回の読み込みに乗るコストに見合わないため足していない。
+ * 太さを 3 段階に分けたくなったときは app/fonts.css を
+ * scripts/fetch-fonts.sh で 600 込みに作り直す。
+ */
 @theme {
   --font-sans: "Noto Sans JP", ui-sans-serif, system-ui, "Hiragino Sans",
     "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;

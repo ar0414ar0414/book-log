@@ -210,6 +210,29 @@ describe("静的アセット（cache-first）", () => {
   });
 });
 
+describe("同梱した書体", () => {
+  const FONT = `${ORIGIN}/fonts/noto-sans-jp/abc.woff2`;
+
+  it("2回目以降はキャッシュから返す", async () => {
+    let calls = 0;
+    const env = makeEnv(async () => { calls++; return new Response("font"); });
+    await dispatchFetch(env, FONT, { destination: "font" });
+    await dispatchFetch(env, FONT, { destination: "font" });
+    expect(calls).toBe(1);
+  });
+
+  it("オフラインでも書体を出せる", async () => {
+    // これが無いと圏外で日本語が代替書体に落ちる
+    const env = makeEnv(netOk("font"));
+    await dispatchFetch(env, FONT, { destination: "font" });
+
+    const offline = makeEnv(netFail());
+    for (const [k, v] of env.cacheStorage) offline.cacheStorage.set(k, v);
+    const res = await dispatchFetch(offline, FONT, { destination: "font" });
+    expect(await res!.text()).toBe("font");
+  });
+});
+
 describe("Supabase の写真", () => {
   const PHOTO = "https://abc.supabase.co/storage/v1/object/sign/book-photos/u/b/p.jpg";
 
