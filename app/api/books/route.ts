@@ -8,6 +8,7 @@ import { bookCreateSchema, parseJsonBody } from "@/lib/validation";
 import { ensureUserRow } from "@/lib/ensure-user";
 import { isbnForStorage } from "@/lib/isbn";
 import { fetchNdlByIsbn } from "@/lib/ndl/search";
+import { isEnglishGenre } from "@/lib/utils";
 
 export async function GET() {
   const supabase = await createClient();
@@ -40,16 +41,20 @@ export async function POST(request: Request) {
     if (existing) return duplicateResponse(user.id, isbn);
   }
 
-  // Google Books はジャンルが英語か空のことが多い。空のときだけ
-  // 国立国会図書館サーチで日本語の件名を補う（キー不要・無料）。
-  // 失敗しても登録は続ける。
+  // Google Books のジャンルは英語か空。フォームから来る値はほぼこれなので、
+  // ISBN があれば国立国会図書館サーチ（キー不要・無料）を必ず引いて、
+  // 日本語の件名があればそちらを採る。失敗しても登録は続ける。
   let genre = body.genre || null;
   let pageCount = body.pageCount ?? null;
-  if (isbn && (!genre || !pageCount)) {
+  let publisher = body.publisher || null;
+  let ndc: string | null = null;
+  if (isbn) {
     const ndl = await fetchNdlByIsbn(isbn);
     if (ndl) {
-      genre = genre || ndl.subject;
+      if (ndl.subject && (!genre || isEnglishGenre(genre))) genre = ndl.subject;
       pageCount = pageCount ?? ndl.pageCount;
+      publisher = publisher || ndl.publisher;
+      ndc = ndl.ndc;
     }
   }
 
@@ -64,9 +69,10 @@ export async function POST(request: Request) {
       author: body.author || null,
       isbn,
       coverUrl: body.coverUrl || null,
-      publisher: body.publisher || null,
+      publisher,
       publishedDate: body.publishedDate || null,
       genre,
+      ndc,
       description: body.description || null,
       status: body.status,
       rating: body.rating || null,

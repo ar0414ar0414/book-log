@@ -4,6 +4,7 @@ import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import BookForm from "@/components/books/BookForm";
+import { ToastProvider } from "@/components/ui/Toast";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
@@ -13,7 +14,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); push.mockClear(); });
 async function submitWith(response: Response) {
   vi.stubGlobal("fetch", vi.fn(async () => response));
   const user = userEvent.setup();
-  render(<BookForm />);
+  // BookForm は検索の失敗を Toast で知らせるので Provider が要る
+  render(<ToastProvider><BookForm /></ToastProvider>);
   await user.type(screen.getByLabelText("タイトル *"), "メタ思考");
   await user.click(screen.getByRole("button", { name: "登録する" }));
   return user;

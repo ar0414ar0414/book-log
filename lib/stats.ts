@@ -1,5 +1,6 @@
 import type { BookListItem } from "@/types";
 import { localizeGenre } from "@/lib/utils";
+import { ndcCategory } from "@/lib/ndc";
 
 /**
  * 読書統計の集計。StatsView から切り出した純粋関数。
@@ -54,9 +55,12 @@ export function computeStats(
     doneThisYear.filter((b) => doneDate(b).getMonth() === i).length
   );
 
+  // NDC の第1桁で 10 分類にまとめる。NDL の件名をそのまま数えると
+  // 「経営組織」「人生訓」と一冊ずつに散り、上位 6 件の内訳から
+  // こぼれてしまうため。NDC が無い本（ISBN なし等）は件名で数える。
   const genreMap = new Map<string, number>();
   doneThisYear.forEach((b) => {
-    const g = localizeGenre(b.genre?.trim()) || "未分類";
+    const g = ndcCategory(b.ndc) ?? localizeGenre(b.genre?.trim()) ?? "未分類";
     genreMap.set(g, (genreMap.get(g) ?? 0) + 1);
   });
   const genreSorted = [...genreMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);

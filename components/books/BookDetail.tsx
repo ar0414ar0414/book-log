@@ -130,6 +130,9 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
   const [pageCount, setPageCount] = useState<number | null>(book.pageCount ?? null);
   const [editingPageCount, setEditingPageCount] = useState(false);
   const [pageCountDraft, setPageCountDraft] = useState("");
+  const [genre, setGenre] = useState<string | null>(book.genre ?? null);
+  const [editingGenre, setEditingGenre] = useState(false);
+  const [genreDraft, setGenreDraft] = useState("");
   const [currentPage, setCurrentPage] = useState<number | null>(book.currentPage ?? null);
   const [editingCurrentPage, setEditingCurrentPage] = useState(false);
   const [currentPageDraft, setCurrentPageDraft] = useState("");
@@ -263,6 +266,14 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
     setPageCount(val);
     setEditingPageCount(false);
     await patchBook({ pageCount: val }, () => setPageCount(prev));
+  }
+
+  async function saveGenre() {
+    const val = genreDraft.trim() || null;
+    const prev = genre;
+    setGenre(val);
+    setEditingGenre(false);
+    await patchBook({ genre: val }, () => setGenre(prev));
   }
 
   async function handleRatingChange(newRating: number) {
@@ -417,7 +428,34 @@ export default function BookDetail({ book, initialQuotes, initialPhotos, initial
               </button>
             )}
           </div>
-          {book.genre && <span className="text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded-full w-fit">{localizeGenre(book.genre)}</span>}
+          {editingGenre ? (
+            <div className="flex items-center gap-1">
+              <input
+                type="text"
+                autoFocus
+                value={genreDraft}
+                onChange={(e) => setGenreDraft(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") saveGenre(); if (e.key === "Escape") setEditingGenre(false); }}
+                aria-label="ジャンル"
+                placeholder="ジャンル"
+                className="w-40 border border-indigo-300 dark:border-indigo-600 rounded-lg px-2 py-0.5 text-xs focus:outline-none bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100"
+              />
+              <button onClick={saveGenre} className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300">保存</button>
+              <button onClick={() => setEditingGenre(false)} className="text-xs text-slate-400 dark:text-slate-500">×</button>
+            </div>
+          ) : (
+            <button
+              onClick={() => { setGenreDraft(genre ?? ""); setEditingGenre(true); }}
+              className="w-fit"
+              aria-label={genre ? `ジャンル ${localizeGenre(genre)} を変更` : "ジャンルを追加"}
+            >
+              {genre ? (
+                <span className="text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors px-2 py-0.5 rounded-full">{localizeGenre(genre)}</span>
+              ) : (
+                <span className="text-xs text-slate-400 dark:text-slate-500 hover:text-indigo-500 dark:hover:text-indigo-400 transition-colors">+ ジャンルを追加</span>
+              )}
+            </button>
+          )}
           <div className="flex gap-0.5">
             {Array.from({ length: 5 }).map((_, i) => (
               <button

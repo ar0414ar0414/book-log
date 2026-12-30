@@ -10,14 +10,22 @@ export interface GoogleBookInfo {
   genre: string;
 }
 
+/** 書籍検索は手が止まる操作なので、返らない API を待ち続けない */
+const TIMEOUT_MS = 8000;
+
 export async function searchGoogleBooks(query: string): Promise<GoogleBookInfo[]> {
   const apiKey = process.env.GOOGLE_BOOKS_API_KEY;
   const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=5${apiKey ? `&key=${apiKey}` : ""}`;
 
-  const res = await fetch(url);
-  if (!res.ok) return [];
-
-  const data = await res.json();
+  let data;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!res.ok) return [];
+    data = await res.json();
+  } catch {
+    // 通信断・タイムアウト・壊れた JSON。呼び出し側は「見つからない」として扱う
+    return [];
+  }
   if (!data.items) return [];
 
   return data.items.map((item: GoogleBooksItem) => {

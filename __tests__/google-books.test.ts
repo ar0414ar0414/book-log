@@ -77,6 +77,19 @@ describe("searchGoogleBooks", () => {
     expect(await searchGoogleBooks("x")).toEqual([]);
   });
 
+  it("通信が失敗しても例外にしない（検索欄が無言で止まらないように）", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    expect(await searchGoogleBooks("x")).toEqual([]);
+  });
+
+  it("JSON が壊れていても空配列", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.reject(new SyntaxError("Unexpected token")),
+    }));
+    expect(await searchGoogleBooks("x")).toEqual([]);
+  });
+
   it("クエリを URL エンコードする", async () => {
     const f = mockFetch({ items: [] });
     await searchGoogleBooks("吾輩は猫 & 犬");

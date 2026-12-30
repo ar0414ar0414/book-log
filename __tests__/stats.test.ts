@@ -105,6 +105,29 @@ describe("computeStats", () => {
     expect(s.genreSorted).toContainEqual(["未分類", 1]);
   });
 
+  it("NDC があれば、件名ではなく NDC の分類で数える", () => {
+    // NDL の件名は「経営組織」「経営計画」と細かく、そのまま数えると
+    // 一冊ずつに散ってしまう。同じ社会科学として 1 本にまとめたい。
+    const books = [
+      book({ finishedAt: new Date("2026-02-01"), genre: "経営組織", ndc: "336.3" }),
+      book({ finishedAt: new Date("2026-03-01"), genre: "経営計画", ndc: "336.1" }),
+      book({ finishedAt: new Date("2026-04-01"), genre: "人生訓", ndc: "159" }),
+    ];
+    const s = computeStats(books, 2026, NOW);
+    expect(s.genreSorted[0]).toEqual(["社会科学", 2]);
+    expect(s.genreSorted).toContainEqual(["哲学・心理", 1]);
+  });
+
+  it("NDC が無い本（ISBN なしなど）は従来どおり件名で数える", () => {
+    const books = [
+      book({ finishedAt: new Date("2026-02-01"), genre: "Science", ndc: null }),
+      book({ finishedAt: new Date("2026-03-01"), genre: null, ndc: null }),
+    ];
+    const s = computeStats(books, 2026, NOW);
+    expect(s.genreSorted).toContainEqual(["科学", 1]);
+    expect(s.genreSorted).toContainEqual(["未分類", 1]);
+  });
+
   it("ジャンルは上位6件まで", () => {
     const genres = ["Science", "History", "Art", "Music", "Travel", "Law", "Poetry", "Drama"];
     const books = genres.map((g, i) =>

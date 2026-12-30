@@ -57,6 +57,21 @@ cp .env.local.example .env.local
 AI キーは最低どちらか 1 つあれば動きます。設定画面に表示されるプロバイダーは
 `GET /api/ai/providers` がキーの有無から判定しています。
 
+### 書誌情報の取得先
+
+| API | キー | 使いどころ |
+|---|---|---|
+| [Google Books](https://developers.google.com/books) | 任意 | タイトル・著者・表紙・説明文の検索 |
+| [国立国会図書館サーチ](https://ndlsearch.ndl.go.jp/help/api) | 不要 | 日本語のジャンル（件名）・NDC 分類・ページ数 |
+
+Google Books はジャンルを英語（`Business & Economics`）で返すか、返さないことが
+多いので、ISBN があれば NDL も引いて日本語の件名を優先します（[lib/ndl/search.ts](lib/ndl/search.ts)）。
+NDL は補助的な情報源なので、落ちても 4 秒で諦めて登録は続行します。
+
+統計のジャンル内訳は、件名ではなく NDC の第 1 桁（10 分類）で数えます。
+NDL の件名は「経営組織」「人生訓」と細かく、そのまま数えると一冊ずつに
+散ってしまうためです。ジャンルを手で直すと NDC は破棄され、件名で数え直します。
+
 ### 3. データベース
 
 スキーマは `supabase/migrations/*.sql` を Supabase の SQL Editor で順に実行して作ります。
@@ -208,6 +223,7 @@ CI では疎通確認が目的ではないのでダミー値を渡していま�
 | `npm test` | Vitest（1 回実行） |
 | `npm run test:watch` | Vitest（監視） |
 | `npm run db:generate` | スキーマ差分から SQL 生成 |
+| `npm run backfill:genres` | 既存の蔵書のジャンル・NDC を NDL で埋める（`-- --dry-run` で確認可） |
 
 `.env.local` の値を Vercel に登録したいときは
 `bash scripts/setup-vercel-env.sh --dry-run` でキー名だけ確認してから、

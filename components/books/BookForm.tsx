@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Search, BookOpen, Star, X, ScanBarcode, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
+import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 import type { GoogleBookInfo } from "@/lib/google-books/search";
 import dynamic from "next/dynamic";
@@ -25,6 +26,7 @@ const inputCls = "mt-1 w-full border border-slate-200 dark:border-slate-600 roun
 
 export default function BookForm() {
   const router = useRouter();
+  const toast = useToast();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GoogleBookInfo[]>([]);
   const [searching, setSearching] = useState(false);
@@ -53,8 +55,13 @@ export default function BookForm() {
     setSearching(true);
     try {
       const res = await fetch(`/api/books/search?q=${encodeURIComponent(query)}`);
-      const data = await res.json();
+      if (!res.ok) throw new Error(String(res.status));
+      const data: GoogleBookInfo[] = await res.json();
       setResults(data);
+      if (data.length === 0) toast.error("書籍が見つかりませんでした。別のキーワードをお試しください。");
+    } catch {
+      setResults([]);
+      toast.error("検索できませんでした。通信状況を確認してください。");
     } finally {
       setSearching(false);
     }
@@ -65,13 +72,17 @@ export default function BookForm() {
     setSearching(true);
     try {
       const res = await fetch(`/api/books/search?q=${encodeURIComponent(`isbn:${isbn}`)}`);
+      if (!res.ok) throw new Error(String(res.status));
       const data: GoogleBookInfo[] = await res.json();
       if (data.length > 0) {
         selectBook(data[0]);
       } else {
         setResults([]);
-        alert("書籍情報が見つかりませんでした");
+        toast.error("このバーコードの書籍情報が見つかりませんでした。手で入力してください。");
       }
+    } catch {
+      setResults([]);
+      toast.error("検索できませんでした。通信状況を確認してください。");
     } finally {
       setSearching(false);
     }

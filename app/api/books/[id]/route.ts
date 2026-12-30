@@ -44,8 +44,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
   }
 
+  // 手でジャンルを直したなら、それが正。NDL が付けた NDC を残すと
+  // 統計の内訳だけ古い分類のままになるので捨てる。
+  const clearNdc = patch.genre !== undefined ? { ndc: null } : {};
+
   const [book] = await db.update(books)
-    .set({ ...patch, updatedAt: new Date() })
+    .set({ ...patch, ...clearNdc, updatedAt: new Date() })
     .where(and(eq(books.id, id), eq(books.userId, user.id)))
     .returning();
 

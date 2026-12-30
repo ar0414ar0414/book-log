@@ -73,6 +73,17 @@ const GENRE_MAP: Record<string, string> = {
   "Comics": "マンガ",
 };
 
+/**
+ * Google Books 由来の英語ジャンルかどうか。
+ *
+ * 日本語の文字をひとつも含まなければ英語とみなす。NDL の日本語件名で
+ * 上書きしてよいかの判定に使う（登録時のみ。手で直した値は上書きしない）。
+ */
+export function isEnglishGenre(genre: string | null | undefined): boolean {
+  if (!genre) return false;
+  return !/[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/.test(genre);
+}
+
 export function localizeGenre(genre: string | null | undefined): string | null {
   if (!genre) return null;
   return GENRE_MAP[genre.trim()] ?? genre;

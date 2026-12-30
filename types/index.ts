@@ -10,6 +10,7 @@ export interface Book {
   publisher: string | null;
   publishedDate: string | null;
   genre: string | null;
+  ndc: string | null;
   description: string | null;
   status: BookStatus;
   rating: number | null;
@@ -34,6 +35,7 @@ export type BookListItem = Pick<
   | "author"
   | "coverUrl"
   | "genre"
+  | "ndc"
   | "status"
   | "rating"
   | "startedAt"

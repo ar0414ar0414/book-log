@@ -22,6 +22,8 @@ export const books = pgTable("books", {
   publisher: text("publisher"),
   publishedDate: text("published_date"),
   genre: text("genre"),
+  /** 日本十進分類法。NDL から取得し、統計のジャンル内訳をまとめるのに使う */
+  ndc: text("ndc"),
   description: text("description"),
   status: text("status").notNull().default("want"), // want / reading / done
   rating: real("rating"),
@@ -110,6 +112,7 @@ export const bookListColumns = {
   author: books.author,
   coverUrl: books.coverUrl,
   genre: books.genre,
+  ndc: books.ndc,
   status: books.status,
   rating: books.rating,
   startedAt: books.startedAt,
